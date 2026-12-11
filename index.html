@@ -33,6 +33,13 @@ input,textarea,select{font-size:16px;min-height:44px;border:1px solid var(--line
 .wrap{max-width:720px;margin:0 auto;padding:0 max(4vw,14px)}
 .mute{color:var(--mute);font-size:14px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* v5: jogos e importação */
+.sheet .in{overflow-y:auto}
+.jg{display:grid;gap:8px}.op{border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:grid;gap:4px}
+.op b{font-family:Outfit,sans-serif}.op .row{justify-content:space-between;align-items:center}
+.jr{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.jr .ctl{display:flex;align-items:center;gap:6px}.jr .ctl button{width:40px;min-height:40px;padding:0}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 </style>
 </head>
 <body>
@@ -337,7 +344,7 @@ function vSheet(){
    <button data-act="hedit">✎ Editar texto do aviso</button>
    <div class="grid2"><button class="btn-main" data-act="copy">Copiar tudo</button><button data-act="copyList">Só a lista</button></div>${S.pix&&S.pix.k?'<button data-act="pixcopy" style="width:100%">💸 Só a chave PIX</button>':''}`;
 }
-const VERSAO_APP='v4';
+const VERSAO_APP='v5';
 let instEv=null;
 const standalone=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(x){return false}};
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e});
@@ -497,7 +504,7 @@ function vRodada(){
    <div>${r.prods.map((p,i)=>`<div class="pp"><span>${esc(p.s)}${difere(r)?` <span class="mute">· ${brl(cotaOf(r,i))}</span>`:''}</span><b>${t[i]} cota${t[i]===1?'':'s'}</b></div>`).join('')}</div></div>
    <div class="bar"><i style="width:${pct}%"></i></div>
    <p class="mute" style="margin:6px 0 0">${pagos} de ${r.e.length} já pagaram · ${difere(r)?'cotas diferentes por produto':'cota '+brl(cotaOf(r,0))}</p>
-   <div class="row" style="margin-top:12px"><button data-act="edit">Editar rodada</button><button class="btn-volt" data-act="close">Encerrar rodada</button></div>
+   <div class="row" style="margin-top:12px"><button data-act="edit">Editar rodada</button><button data-act="jogos">🎯 Jogos</button><button class="btn-volt" data-act="close">Encerrar rodada</button></div>
   </section>
   <section class="card"><h3 style="font-size:18px">Quem não pagou aparece como</h3>
    <div class="seg" style="margin-top:10px">${[['sem','Nome sem ✅'],['x','❌❌❌❌'],['ocultar','Some da lista']].map(([v,l])=>`<button data-act="modo" data-v="${v}" aria-pressed="${r.modo===v}">${l}</button>`).join('')}</div>
@@ -507,6 +514,65 @@ function vRodada(){
   <div id="lista"></div>`;
 }
 
+/* ---------- v5: jogos da rodada (planejador + prestação de contas) ---------- */
+const C6=n=>{let r=1;for(let i=0;i<6;i++)r=r*(n-i)/(i+1);return Math.round(r)};
+const precoS=()=>toNum(S.preco)||6;
+const custo=dz=>C6(dz)*precoS();
+const SENA=50063860;
+let jv=null;
+function planos(T){
+  if(T<custo(6))return [];
+  let max=6;while(max<15&&custo(max+1)<=T)max++;
+  const out=[],seen=new Set();
+  for(let s=max;s>=Math.max(6,max-2);s--){
+    let rem=T;const c=[];
+    for(let dz=s;dz>=6;dz--){const k=Math.floor(rem/custo(dz)+1e-9);if(k>0){c.push({d:dz,q:k});rem=Math.round((rem-k*custo(dz))*100)/100}}
+    const key=c.map(x=>x.q+'x'+x.d).join(',');if(c.length&&!seen.has(key)){seen.add(key);out.push({c,sobra:rem})}
+  }
+  return out;
+}
+const eqS=c=>c.reduce((a,x)=>a+x.q*C6(x.d),0);
+const gasto=c=>c.reduce((a,x)=>a+x.q*custo(x.d),0);
+const chance=c=>{const n=eqS(c);return n?'1 em '+Math.round(SENA/n).toLocaleString('pt-BR'):'—'};
+const jtxt=x=>`${x.q} ${x.q===1?'jogo':'jogos'} de ${x.d} dezenas`;
+function prestacao(r){
+  const T=arrec(r),c=(r.jogos||[]).filter(x=>x.q>0).sort((a,b)=>b.d-a.d),g=gasto(c),s=Math.round((T-g)*100)/100,n=tot(r).reduce((a,b)=>a+b,0);
+  const L=[`📊 *Prestação de contas — Bolão ${r.prods.map(p=>p.s).join(' & ')} (${dm(r.prazo)})*`,'',`💰 Arrecadado: ${brl(T)} (${n} ${n===1?'cota':'cotas'})`];
+  if(c.length){L.push('🎟️ Jogos feitos:');c.forEach(x=>L.push(`• ${jtxt(x)} — ${brl(x.q*custo(x.d))}`));L.push(`🧾 Total apostado: ${brl(g)}`,`🎯 Equivale a ${eqS(c).toLocaleString('pt-BR')} apostas simples`)}
+  else L.push('🎟️ Jogos: a registrar');
+  if(c.length)L.push(s>=0?`💵 Sobra: ${brl(s)}${s>0?' (fica para a próxima rodada)':''}`:`⚠️ Faltou: ${brl(-s)}`);
+  L.push('','Boa sorte a todos! 🤞');
+  return L.join('\n');
+}
+function vJogos(){
+  const r=S.cur;if(!r)return '';r.jogos=r.jogos||[];
+  const T=jv!=null?jv:arrec(r),ps=planos(T),c=r.jogos.filter(x=>x.q>0).sort((a,b)=>b.d-a.d),g=gasto(c);
+  return `<div class="row" style="justify-content:space-between"><h3 style="font-size:20px">🎯 Jogos da rodada</h3><button data-act="shut2" aria-label="Fechar">✕</button></div>
+   <div class="kv"><label class="f">Valor disponível<input id="jvIn" inputmode="decimal" value="${moneyFmt(T)}"></label><label class="f">Preço da simples<input id="jpIn" inputmode="decimal" value="${moneyFmt(precoS())}"></label></div>
+   <p class="mute" style="margin:0">Tabela da Mega-Sena: cada dezena a mais multiplica as combinações (7 = ${brl(custo(7))}, 8 = ${brl(custo(8))}, 9 = ${brl(custo(9))}). Ajuste o preço se a Caixa mudar.</p>
+   <h3 style="font-size:17px;margin-top:6px">Sugestões (maiores primeiro)</h3>${ps.length?`<p class="mute" style="margin:0">Com o mesmo valor, a chance de sena é igual em qualquer combinação (${chance(ps[0].c)}). Jogos com mais dezenas concentram os números: se acertar, vêm várias quinas e quadras juntas.</p>`:''}
+   <div class="jg">${ps.map((o,i)=>`<div class="op"><b>${o.c.map(jtxt).join(' + ')}</b><span class="mute">Gasto ${brl(gasto(o.c))} · sobra ${brl(o.sobra)} · ${eqS(o.c).toLocaleString('pt-BR')} apostas simples</span><button data-act="juse" data-i="${i}">Usar esta</button></div>`).join('')||'<p class="mute" style="margin:0">Valor menor que uma aposta simples.</p>'}</div>
+   <h3 style="font-size:17px;margin-top:6px">Jogos feitos</h3>
+   <div>${c.map(x=>`<div class="jr"><span><b>${x.d} dezenas</b><br><span class="mute">${brl(custo(x.d))} cada</span></span><span class="ctl"><button data-act="jdec" data-v="${x.d}" aria-label="Menos">−</button><b>${x.q}</b><button data-act="jinc" data-v="${x.d}" aria-label="Mais">+</button></span></div>`).join('')||'<p class="mute" style="margin:0">Nenhum jogo registrado. Use uma sugestão ou adicione abaixo.</p>'}</div>
+   <div class="row" style="flex-wrap:nowrap;gap:6px"><select id="jdSel" style="flex:1">${[6,7,8,9,10,11,12,13,14,15].map(n=>`<option value="${n}">${n} dezenas — ${brl(custo(n))}</option>`).join('')}</select><button data-act="jadd" style="flex:none">+ Jogo</button></div>
+   ${c.length?`<p class="mute" style="margin:0">Total apostado ${brl(g)} · ${T-g>=0?'sobra '+brl(T-g):'faltam '+brl(g-T)}</p>`:''}
+   <h3 style="font-size:17px;margin-top:6px">Prestação de contas</h3>
+   <pre class="msg" style="margin:0">${esc(prestacao(r))}</pre>
+   <button class="btn-main" data-act="jcopy">Copiar prestação de contas</button>`;
+}
+const openJogos=()=>{$('#sheetIn').innerHTML=vJogos();$('#sheet').hidden=false};
+
+/* ---------- v5: importar nomes ---------- */
+function limpaNome(l){
+  let s=String(l).replace(/[\u2705\u274c\u2714\ufe0f*_~]/g,'').replace(/\p{Extended_Pictographic}/gu,'').trim();
+  if(!s||/[:]|cotas?\b|r\$|participantes|bol[aã]o|mega|sena|quina|lotof|sorte|pr[eê]mio|sorteio|\bpix\b|chave|lista/i.test(s))return '';
+  s=s.replace(/^\d{1,3}\s*[-–.)]\s*/,'');
+  s=s.replace(/\s*-\s*\d*[A-Z]{1,3}(\/\d*[A-Z]{1,3})*\s*$/,'');
+  s=s.replace(/\s+\d{1,2}$/,'').replace(/\s+/g,' ').trim();
+  if(!/\p{L}/u.test(s)||s.length>30||s.split(' ').length>4)return '';
+  return s;
+}
+let impOpen=false;
 function vLista(){
   const r=S.cur,ql=q.trim().toLowerCase();
   const rows=r.e.map((e,i)=>({e,i})).filter(x=>!ql||x.e.name.toLowerCase().includes(ql));
@@ -547,7 +613,8 @@ function vBase(){
    <section class="card" style="margin-top:22px"><h2 style="font-size:22px">Total no fim da lista</h2><p class="mute" style="margin:6px 0 10px">Acrescenta no fim da lista copiada uma linha com as cotas pagas e o valor, por exemplo: <b>26 cotas · R$ 390,00 (26 × R$ 15)</b>. Conta só quem está com ✅.</p>
    <button data-act="totTog" aria-pressed="${S.totLinha!==false}" style="width:100%">${S.totLinha!==false?'✅ Ligado — toque para desligar':'Desligado — toque para ligar'}</button></section>`;
   return seg+`<section class="card"><h2 style="font-size:24px">Lista fixa</h2><p class="mute" style="margin:6px 0 10px">Em ordem alfabética. Toda rodada nova começa com esses nomes, cada um com 1 cota.</p>
-   <p class="mute" style="margin:0 0 8px">${S.base.length} participantes · digitar no campo também filtra a lista</p><div class="grid2"><input id="novo" placeholder="Nome" autocomplete="off"><button class="btn-main" data-act="badd">Adicionar</button></div></section>
+   <p class="mute" style="margin:0 0 8px">${S.base.length} participantes · digitar no campo também filtra a lista</p><div class="grid2"><input id="novo" placeholder="Nome" autocomplete="off"><button class="btn-main" data-act="badd">Adicionar</button></div>
+   <button data-act="impTog" style="width:100%;margin-top:8px">📋 Importar nomes${impOpen?" ▲":""}</button>${impOpen?`<p class="mute" style="margin:8px 0 6px">Cole aqui a última lista que você postou no grupo (do jeito que está no WhatsApp) ou um nome por linha. Números, ✅, ❌ e cotas (M, 2M…) são ignorados; nomes repetidos entram uma vez só.</p><textarea id="impTxt" rows="8" placeholder="01 - Ana-M✅&#10;02 - Bruno-2M✅&#10;Carla 1 ✅"></textarea><button class="btn-main" data-act="impGo" style="margin-top:8px">Cadastrar nomes</button>`:""}</section>
    <div class="list">${S.base.map((b,i)=>`<div class="it brow"><span class="num">${p2(i+1)}</span><span class="nm">${esc(b.name)}</span>
    <span class="row" style="gap:4px;flex-wrap:nowrap"><button class="btn-danger" data-act="brm" data-id="${b.id}" aria-label="Remover ${esc(b.name)}">✕</button></span>
 </div>`).join('')}</div>
@@ -609,6 +676,8 @@ document.addEventListener('input',ev=>{
   if(t.id==='cbusca'&&C){C.busca=t.value;const pos=t.selectionStart;vComp();const nb=$('#cbusca');if(nb){nb.focus();try{nb.setSelectionRange(pos,pos)}catch(x){}}return}
   if(t.id==='busca'){q=t.value;part();return}
   if(t.id==='novo'){const v=t.value.trim().toLowerCase();document.querySelectorAll('.brow').forEach(r=>r.hidden=!!v&&!r.querySelector('.nm').textContent.toLowerCase().includes(v));return}
+  if(t.id==='jvIn'){jv=toNum(t.value);clearTimeout(t._t);t._t=setTimeout(()=>{const pos=t.selectionStart;openJogos();const n=$('#jvIn');if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(x){}}},700);return}
+  if(t.id==='jpIn'){const v=toNum(t.value);clearTimeout(t._t);t._t=setTimeout(()=>{if(v>0){S.preco=v;save()}const pos=t.selectionStart;openJogos();const n=$('#jpIn');if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(x){}}},700);return}
   if(t.id==='tplTxt'){
     const v=t.value,last=tplLast??(S.tpl||DEF_TPL);
     if(TOK.some(k=>cnt(v,k)<cnt(last,k))){let pos=t.selectionStart;t.value=last;const re=/\{(produtos|acumulada|premios|premio|cota|dia|semana|hora|pix)\}/g;let m;while(m=re.exec(last)){if(pos>m.index&&pos<m.index+m[0].length){pos=m.index+m[0].length;break}}try{t.setSelectionRange(pos,pos)}catch(x){}toast('🔒 Essa palavra-chave não pode ser apagada')}
@@ -699,6 +768,15 @@ document.addEventListener('click',ev=>{
   case 'hopen':{if(S.cur){toast('Encerre a rodada atual antes');return}const k=S.hist.findIndex(h=>h.id===id);S.cur=S.hist.splice(k,1)[0];tab='rodada';save();break}
   case 'hdel':if(!confirmBtn(el))return;S.hist=S.hist.filter(h=>h.id!==id);save();break;
   case 'pixcopy':copy(S.pix.k,'Chave PIX copiada');return;
+  case 'jogos':jv=null;openJogos();return;
+  case 'shut2':$('#sheet').hidden=true;render();return;
+  case 'juse':{const o=planos(jv!=null?jv:arrec(r))[i];if(!o)return;r.jogos=o.c.map(x=>({...x}));save();openJogos();toast('Jogos registrados');return}
+  case 'jinc':case 'jdec':{const dz=+el.dataset.v,x=r.jogos.find(j=>j.d===dz);if(!x)return;x.q+=a==='jinc'?1:-1;if(x.q<=0)r.jogos=r.jogos.filter(j=>j!==x);save();openJogos();return}
+  case 'jadd':{const dz=+$('#jdSel').value;r.jogos=r.jogos||[];const x=r.jogos.find(j=>j.d===dz);if(x)x.q++;else r.jogos.push({d:dz,q:1});save();openJogos();return}
+  case 'jcopy':copy(prestacao(r),'Prestação de contas copiada');return;
+  case 'impTog':impOpen=!impOpen;break;
+  case 'impGo':{const ls=$('#impTxt').value.split(/\n+/);let n=0;const vist=new Set();for(const l of ls){const nm=limpaNome(l);if(!nm||vist.has(low(nm)))continue;vist.add(low(nm));if(S.base.some(b=>low(b.name)===low(nm)))continue;S.base.push({id:uid(),name:nm,usual:1});n++}
+    if(!n){toast('Nenhum nome novo encontrado');return}ordena();sync();ordena();save();impOpen=false;render();toast(n+(n===1?' nome cadastrado':' nomes cadastrados'));return}
   case 'pixfix':S.pix.fix=el.dataset.v==='1';save();render();toast(S.pix.fix?'Aviso: fixada no topo do grupo':'Aviso: mostra a chave');return;
   case 'pixsave':{const k=$('#pixK').value.trim(),n=$('#pixN').value.trim();S.pix=k?{k,n,fix:!!(S.pix&&S.pix.fix)}:null;save();render();toast(k?'Chave PIX salva':'Chave PIX apagada');return}
   case 'totTog':S.totLinha=S.totLinha===false;save();render();toast(S.totLinha?'Total ligado':'Total desligado');return;
