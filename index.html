@@ -345,7 +345,7 @@ function vSheet(){
    <button data-act="hedit">✎ Editar texto do aviso</button>
    <div class="grid2"><button class="btn-main" data-act="copy">Copiar tudo</button><button data-act="copyList">Só a lista</button></div>${S.pix&&S.pix.k?'<button data-act="pixcopy" style="width:100%">💸 Só a chave PIX</button>':''}`;
 }
-const VERSAO_APP='v6';
+const VERSAO_APP='v7';
 let instEv=null;
 const standalone=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(x){return false}};
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e});
@@ -515,53 +515,98 @@ function vRodada(){
   <div id="lista"></div>`;
 }
 
-/* ---------- v5: jogos da rodada (planejador + prestação de contas) ---------- */
-const C6=n=>{let r=1;for(let i=0;i<6;i++)r=r*(n-i)/(i+1);return Math.round(r)};
-const precoS=()=>toNum(S.preco)||6;
-const custo=dz=>C6(dz)*precoS();
-const SENA=50063860;
-let jv=null;
-function planos(T){
-  if(T<custo(6))return [];
-  let max=6;while(max<15&&custo(max+1)<=T)max++;
+/* ---------- v7: jogos da rodada por loteria (preços + regras de bolão Caixa, dez/2026) ---------- */
+const LOT={
+ mega:{nome:'Mega-Sena',k:6,min:6,max:20,univ:60,base:6,bol:{floor:7,minB:18,cot:{6:8,7:50},cotD:100,jog:{15:7,16:4,17:3,18:2,19:1,20:1},jogD:10}},
+ quina:{nome:'Quina',k:5,min:5,max:15,univ:80,base:3,bol:{floor:4,minB:15,cot:{5:7,6:25},cotD:50,jog:{},jogD:10}},
+ lotofacil:{nome:'Lotofácil',k:15,min:15,max:20,univ:25,base:3.5,bol:{floor:4.5,minB:14,cot:{15:7,16:35,17:40,18:50,19:85},cotD:100,jog:{19:9,20:4},jogD:10}},
+ milionaria:{nome:'+Milionária',k:6,min:6,max:12,univ:50,base:6,trevo:1,bol:{floor:6,minB:12,cot:{},cotD:100,jog:{},jogD:10,parcial:1}},
+ dupla:{nome:'Dupla Sena',k:6,min:6,max:15,univ:50,base:3,bol:null},
+ dds:{nome:'Dia de Sorte',k:7,min:7,max:15,univ:31,base:2.5,bol:null},
+ lotomania:{nome:'Lotomania',k:50,min:50,max:50,univ:100,base:3,bol:null},
+ timemania:{nome:'Timemania',k:10,min:10,max:10,univ:80,base:3.5,bol:null},
+ supersete:{nome:'Super Sete',k:7,min:7,max:7,univ:10,base:3,bol:null}
+};
+function lotKey(p){const s=semAc((p.n||'')+' '+(p.s||''));
+  if(/milion/.test(s))return 'milionaria';if(/lotof/.test(s))return 'lotofacil';if(/lotomania/.test(s))return 'lotomania';if(/timemania/.test(s))return 'timemania';
+  if(/dupla/.test(s))return 'dupla';if(/dia de sorte/.test(s))return 'dds';if(/super ?sete/.test(s))return 'supersete';if(/quina/.test(s))return 'quina';if(/mega|virada/.test(s))return 'mega';return null}
+const Ck=(n,k)=>{if(k>n)return 0;let r=1;for(let i=0;i<k;i++)r=r*(n-i)/(i+1);return Math.round(r)};
+const custoL=(L,dz)=>Ck(dz,L.k)*L.base;
+const eqL=(L,c)=>c.reduce((a,x)=>a+x.q*Ck(x.d,L.k),0);
+const gastoL=(L,c)=>c.reduce((a,x)=>a+x.q*custoL(L,x.d),0);
+const r2=v=>Math.round(v*100)/100;
+let jv=null,jpi=0,jcot=null;
+function jgs(r,i){r.jg=r.jg||{};if(r.jogos&&!r.jg[0]){r.jg[0]=r.jogos;delete r.jogos}return r.jg[i]=r.jg[i]||[]}
+const arrP=(r,i)=>tot(r)[i]*cotaOf(r,i);
+function planosL(L,T){
+  if(T<custoL(L,L.min))return [];
+  let mx=L.min;while(mx<L.max&&custoL(L,mx+1)<=T)mx++;
   const out=[],seen=new Set();
-  for(let s=max;s>=Math.max(6,max-2);s--){
-    let rem=T;const c=[];
-    for(let dz=s;dz>=6;dz--){const k=Math.floor(rem/custo(dz)+1e-9);if(k>0){c.push({d:dz,q:k});rem=Math.round((rem-k*custo(dz))*100)/100}}
-    const key=c.map(x=>x.q+'x'+x.d).join(',');if(c.length&&!seen.has(key)){seen.add(key);out.push({c,sobra:rem})}
-  }
+  for(let s=mx;s>=Math.max(L.min,mx-2);s--){let rem=T;const c=[];
+    for(let dz=s;dz>=L.min;dz--){const k=Math.floor(rem/custoL(L,dz)+1e-9);if(k>0){c.push({d:dz,q:k});rem=r2(rem-k*custoL(L,dz))}}
+    const key=c.map(x=>x.q+'x'+x.d).join(',');if(c.length&&!seen.has(key)){seen.add(key);out.push({c,sobra:rem})}}
   return out;
 }
-const eqS=c=>c.reduce((a,x)=>a+x.q*C6(x.d),0);
-const gasto=c=>c.reduce((a,x)=>a+x.q*custo(x.d),0);
-const chance=c=>{const n=eqS(c);return n?'1 em '+Math.round(SENA/n).toLocaleString('pt-BR'):'—'};
-const jtxt=x=>`${x.q} ${x.q===1?'jogo':'jogos'} de ${x.d} dezenas`;
+const jtxtL=(L,x)=>L.min===L.max?`${x.q} ${x.q===1?'jogo':'jogos'}`:`${x.q} ${x.q===1?'jogo':'jogos'} de ${x.d} ${L.trevo?'números':'dezenas'}`;
+function regrasBolao(L,dz,q,N){
+  const B=L.bol;if(!B)return null;
+  const maxC=B.cot[dz]||B.cotD,maxJ=B.jog[dz]||B.jogD,c1=custoL(L,dz),minBol=Math.max(B.minB,c1),minCota=Math.max(B.floor,r2(minBol/maxC));
+  const recibos=Math.ceil(q/maxJ),tot1=r2(c1*Math.min(q,maxJ)),out=[];
+  out.push({ok:recibos===1,t:recibos===1?`${q} ${q===1?'jogo':'jogos'} cabem em 1 recibo (até ${maxJ} por bolão)`:`${q} jogos não cabem em 1 recibo: máximo de ${maxJ} por bolão. Faça ${recibos} bolões`});
+  const val=recibos===1?r2(c1*q):tot1;
+  out.push({ok:val>=minBol,t:`Valor do bolão ${brl(val)} · mínimo ${brl(minBol)}`});
+  out.push({ok:N>=2&&N<=maxC,t:`${N} ${N===1?'cota':'cotas'} · permitido de 2 a ${maxC}`});
+  const vc=N?r2(val/N):0;out.push({ok:N>0&&vc>=minCota,t:`Cada cota sai ${brl(vc)} · mínimo ${brl(minCota)}`});
+  return out;
+}
 function prestacao(r){
-  const T=arrec(r),c=(r.jogos||[]).filter(x=>x.q>0).sort((a,b)=>b.d-a.d),g=gasto(c),s=Math.round((T-g)*100)/100,n=tot(r).reduce((a,b)=>a+b,0);
+  const T=arrec(r),n=tot(r).reduce((a,b)=>a+b,0),multi=r.prods.length>1;let g=0;const lin=[];
+  r.prods.forEach((p,i)=>{const L=LOT[lotKey(p)];const c=jgs(r,i).filter(x=>x.q>0).sort((a,b)=>b.d-a.d);if(!c.length)return;
+    c.forEach(x=>{const v=L?x.q*custoL(L,x.d):0;g+=v;lin.push(`• ${multi?p.s+': ':''}${L?jtxtL(L,x):x.q+' jogos'} — ${brl(v)}`)})});
   const L=[`📊 *Prestação de contas — Bolão ${r.prods.map(p=>p.s).join(' & ')} (${dm(r.prazo)})*`,'',`💰 Arrecadado: ${brl(T)} (${n} ${n===1?'cota':'cotas'})`];
-  if(c.length){L.push('🎟️ Jogos feitos:');c.forEach(x=>L.push(`• ${jtxt(x)} — ${brl(x.q*custo(x.d))}`));L.push(`🧾 Total apostado: ${brl(g)}`,`🎯 Equivale a ${eqS(c).toLocaleString('pt-BR')} apostas simples`)}
+  if(lin.length){const s=r2(T-g);L.push('🎟️ Jogos feitos:',...lin,`🧾 Total apostado: ${brl(g)}`,s>=0?`💵 Sobra: ${brl(s)}${s>0?' (fica para a próxima rodada)':''}`:`⚠️ Faltou: ${brl(-s)}`)}
   else L.push('🎟️ Jogos: a registrar');
-  if(c.length)L.push(s>=0?`💵 Sobra: ${brl(s)}${s>0?' (fica para a próxima rodada)':''}`:`⚠️ Faltou: ${brl(-s)}`);
-  L.push('','Boa sorte a todos! 🤞');
-  return L.join('\n');
+  L.push('','Boa sorte a todos! 🤞');return L.join('\n');
+}
+function vJRes(){
+  const r=S.cur,p=r.prods[jpi],L=LOT[lotKey(p)];if(!L)return '';
+  const T=jv!=null?jv:arrP(r,jpi),ps=planosL(L,T);
+  return `<h3 style="font-size:17px">Sugestões (maiores primeiro)</h3>${ps.length&&L.min<L.max?`<p class="mute" style="margin:0">Com o mesmo valor, a chance do prêmio principal é igual em qualquer combinação. Jogos com mais ${L.trevo?'números':'dezenas'} concentram os números: se acertar, vêm vários prêmios menores juntos.</p>`:''}
+   <div class="jg">${ps.map((o,i)=>`<div class="op"><b>${o.c.map(x=>jtxtL(L,x)).join(' + ')}</b><span class="mute">Gasto ${brl(gastoL(L,o.c))} · sobra ${brl(o.sobra)}${L.min<L.max?' · '+eqL(L,o.c).toLocaleString('pt-BR')+' apostas simples':''}</span><button data-act="juse" data-i="${i}">Usar esta</button></div>`).join('')||`<p class="mute" style="margin:0">Valor menor que uma aposta simples (${brl(custoL(L,L.min))}).</p>`}</div>`;
+}
+function vJBol(){
+  const r=S.cur,p=r.prods[jpi],L=LOT[lotKey(p)];if(!L)return '';
+  if(!L.bol)return `<p class="mute" style="margin:0">As regras de bolão da ${L.nome} ainda não estão no app. Confira na lotérica.</p>`;
+  const c=jgs(r,jpi).filter(x=>x.q>0).sort((a,b)=>b.d-a.d);if(!c.length)return '<p class="mute" style="margin:0">Registre os jogos para conferir as regras.</p>';
+  const N=jcot!=null?jcot:tot(r)[jpi];
+  return (c.length>1?`<p class="mute" style="margin:0 0 6px">⚠️ Num bolão Caixa todos os jogos do recibo têm a mesma quantidade de ${L.trevo?'números':'dezenas'}: aqui seriam ${c.length} bolões separados.</p>`:'')+
+   c.map(x=>{const rg=regrasBolao(L,x.d,x.q,N);const ok=rg.every(y=>y.ok);return `<div class="op"><b>${ok?'✅':'⚠️'} Bolão de ${x.d} ${L.trevo?'números':'dezenas'}</b>${rg.map(y=>`<span class="mute">${y.ok?'✓':'✗'} ${y.t}</span>`).join('')}</div>`}).join('')+
+   (L.bol.parcial?`<p class="mute" style="margin:6px 0 0">+Milionária: cota mínima ${brl(L.bol.floor)}, bolão mínimo ${brl(L.bol.minB)}, de 2 a 100 cotas. Limites por quantidade de números e trevos não estão no app; confira na lotérica.</p>`:'');
 }
 function vJogos(){
-  const r=S.cur;if(!r)return '';r.jogos=r.jogos||[];
-  const T=jv!=null?jv:arrec(r),ps=planos(T),c=r.jogos.filter(x=>x.q>0).sort((a,b)=>b.d-a.d),g=gasto(c);
-  return `<div class="row" style="justify-content:space-between"><h3 style="font-size:20px">🎯 Jogos da rodada</h3><button data-act="shut2" aria-label="Fechar">✕</button></div>
-   <div class="kv"><label class="f">Valor disponível<input id="jvIn" inputmode="decimal" value="${moneyFmt(T)}"></label><label class="f">Preço da simples<input id="jpIn" inputmode="decimal" value="${moneyFmt(precoS())}"></label></div>
-   <p class="mute" style="margin:0">Tabela da Mega-Sena: cada dezena a mais multiplica as combinações (7 = ${brl(custo(7))}, 8 = ${brl(custo(8))}, 9 = ${brl(custo(9))}). Ajuste o preço se a Caixa mudar.</p>
-   <h3 style="font-size:17px;margin-top:6px">Sugestões (maiores primeiro)</h3>${ps.length?`<p class="mute" style="margin:0">Com o mesmo valor, a chance de sena é igual em qualquer combinação (${chance(ps[0].c)}). Jogos com mais dezenas concentram os números: se acertar, vêm várias quinas e quadras juntas.</p>`:''}
-   <div class="jg">${ps.map((o,i)=>`<div class="op"><b>${o.c.map(jtxt).join(' + ')}</b><span class="mute">Gasto ${brl(gasto(o.c))} · sobra ${brl(o.sobra)} · ${eqS(o.c).toLocaleString('pt-BR')} apostas simples</span><button data-act="juse" data-i="${i}">Usar esta</button></div>`).join('')||'<p class="mute" style="margin:0">Valor menor que uma aposta simples.</p>'}</div>
+  const r=S.cur;if(!r)return '';if(jpi>=r.prods.length)jpi=0;
+  const p=r.prods[jpi],L=LOT[lotKey(p)];
+  const head=`<div class="row" style="justify-content:space-between"><h3 style="font-size:20px">🎯 Jogos da rodada</h3><button data-act="shut2" aria-label="Fechar">✕</button></div>`+
+   (r.prods.length>1?`<div class="seg" style="grid-template-columns:repeat(${Math.min(r.prods.length,3)},minmax(0,1fr))">${r.prods.map((x,i)=>`<button data-act="jprod" data-i="${i}" aria-pressed="${i===jpi}">${esc(x.s)}</button>`).join('')}</div>`:'');
+  if(!L)return head+`<p class="mute">Não reconheci a loteria "${esc(p.n)}". Use o nome oficial em Cadastros → Produtos (ex.: Mega-Sena, Quina, Lotofácil).</p><pre class="msg" style="margin:0;flex:none;max-height:none;overflow:visible;white-space:pre-wrap">${esc(prestacao(r))}</pre><button class="btn-main" data-act="jcopy">Copiar prestação de contas</button>`;
+  const c=jgs(r,jpi).filter(x=>x.q>0).sort((a,b)=>b.d-a.d),g=gastoL(L,c),T=jv!=null?jv:arrP(r,jpi);
+  const tab=L.min===L.max?`preço único ${brl(L.base)} por jogo (${L.min} números)`:[0,1,2,3].map(k=>L.min+k).filter(n=>n<=L.max).map(n=>`${n} = ${brl(custoL(L,n))}`).join(' · ');
+  const opts=[];for(let n=L.min;n<=Math.min(L.max,L.min+9);n++)opts.push(n);
+  return head+`<div class="op" style="background:var(--pri2);border-color:transparent"><b>${L.nome}${L.trevo?' (com 2 trevos)':''}</b><span class="mute">${tab}</span><span class="mute">Tabela da Caixa de dez/2026.</span></div>
+   <div class="kv"><label class="f">Valor para ${esc(p.s)}<input id="jvIn" inputmode="decimal" value="${moneyFmt(T)}"></label><div><div class="mute" style="font-size:14px;margin-bottom:6px">Cotas pagas</div><b style="font-size:20px">${tot(r)[jpi]}</b></div></div>
+   <div id="jRes" style="display:grid;gap:8px">${vJRes()}</div>
    <h3 style="font-size:17px;margin-top:6px">Jogos feitos</h3>
-   <div>${c.map(x=>`<div class="jr"><span><b>${x.d} dezenas</b><br><span class="mute">${brl(custo(x.d))} cada</span></span><span class="ctl"><button data-act="jdec" data-v="${x.d}" aria-label="Menos">−</button><b>${x.q}</b><button data-act="jinc" data-v="${x.d}" aria-label="Mais">+</button></span></div>`).join('')||'<p class="mute" style="margin:0">Nenhum jogo registrado. Use uma sugestão ou adicione abaixo.</p>'}</div>
-   <div class="row" style="flex-wrap:nowrap;gap:6px"><select id="jdSel" style="flex:1">${[6,7,8,9,10,11,12,13,14,15].map(n=>`<option value="${n}">${n} dezenas — ${brl(custo(n))}</option>`).join('')}</select><button data-act="jadd" style="flex:none">+ Jogo</button></div>
-   ${c.length?`<p class="mute" style="margin:0">Total apostado ${brl(g)} · ${T-g>=0?'sobra '+brl(T-g):'faltam '+brl(g-T)}</p>`:''}
+   <div>${c.map(x=>`<div class="jr"><span><b>${L.min===L.max?'Jogos':x.d+' '+(L.trevo?'números':'dezenas')}</b><br><span class="mute">${brl(custoL(L,x.d))} cada</span></span><span class="ctl"><button data-act="jdec" data-v="${x.d}" aria-label="Menos">−</button><b>${x.q}</b><button data-act="jinc" data-v="${x.d}" aria-label="Mais">+</button></span></div>`).join('')||'<p class="mute" style="margin:0">Nenhum jogo registrado. Use uma sugestão ou adicione abaixo.</p>'}</div>
+   <div class="row" style="flex-wrap:nowrap;gap:6px">${L.min<L.max?`<select id="jdSel" style="flex:1">${opts.map(n=>`<option value="${n}">${n} ${L.trevo?'números':'dezenas'} — ${brl(custoL(L,n))}</option>`).join('')}</select>`:`<span class="mute" style="flex:1">${brl(L.base)} por jogo</span>`}<button data-act="jadd" style="flex:none">+ Jogo</button></div>
+   ${c.length?`<p class="mute" style="margin:0">Total apostado ${brl(g)} · ${T-g>=0?'sobra '+brl(r2(T-g)):'faltam '+brl(r2(g-T))}</p>`:''}
+   <h3 style="font-size:17px;margin-top:6px">Regras do bolão Caixa</h3>
+   ${L.bol&&c.length?`<label class="f">Cotas no recibo<input id="jcIn" inputmode="numeric" value="${jcot!=null?jcot:tot(r)[jpi]}"></label>`:''}
+   <div id="jBol" style="display:grid;gap:8px">${vJBol()}</div>
    <h3 style="font-size:17px;margin-top:6px">Prestação de contas</h3>
    <pre class="msg" style="margin:0;flex:none;max-height:none;overflow:visible;white-space:pre-wrap">${esc(prestacao(r))}</pre>
    <button class="btn-main" data-act="jcopy">Copiar prestação de contas</button>`;
 }
-const openJogos=()=>{const s=$('#sheetIn');s.classList.add('jgs');s.innerHTML=vJogos();$('#sheet').hidden=false};
+const openJogos=()=>{const s=$('#sheetIn'),y=s.scrollTop;s.classList.add('jgs');s.innerHTML=vJogos();$('#sheet').hidden=false;s.scrollTop=y};
 
 /* ---------- v5: importar nomes ---------- */
 function limpaNome(l){
@@ -677,8 +722,8 @@ document.addEventListener('input',ev=>{
   if(t.id==='cbusca'&&C){C.busca=t.value;const pos=t.selectionStart;vComp();const nb=$('#cbusca');if(nb){nb.focus();try{nb.setSelectionRange(pos,pos)}catch(x){}}return}
   if(t.id==='busca'){q=t.value;part();return}
   if(t.id==='novo'){const v=t.value.trim().toLowerCase();document.querySelectorAll('.brow').forEach(r=>r.hidden=!!v&&!r.querySelector('.nm').textContent.toLowerCase().includes(v));return}
-  if(t.id==='jvIn'){jv=toNum(t.value);clearTimeout(t._t);t._t=setTimeout(()=>{const pos=t.selectionStart;openJogos();const n=$('#jvIn');if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(x){}}},700);return}
-  if(t.id==='jpIn'){const v=toNum(t.value);clearTimeout(t._t);t._t=setTimeout(()=>{if(v>0){S.preco=v;save()}const pos=t.selectionStart;openJogos();const n=$('#jpIn');if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(x){}}},700);return}
+  if(t.id==='jvIn'){jv=toNum(t.value);const x=$('#jRes');if(x)x.innerHTML=vJRes();return}
+  if(t.id==='jcIn'){const v=parseInt(t.value,10);jcot=isNaN(v)?0:v;const x=$('#jBol');if(x)x.innerHTML=vJBol();return}
   if(t.id==='tplTxt'){
     const v=t.value,last=tplLast??(S.tpl||DEF_TPL);
     if(TOK.some(k=>cnt(v,k)<cnt(last,k))){let pos=t.selectionStart;t.value=last;const re=/\{(produtos|acumulada|premios|premio|cota|dia|semana|hora|pix)\}/g;let m;while(m=re.exec(last)){if(pos>m.index&&pos<m.index+m[0].length){pos=m.index+m[0].length;break}}try{t.setSelectionRange(pos,pos)}catch(x){}toast('🔒 Essa palavra-chave não pode ser apagada')}
@@ -769,11 +814,12 @@ document.addEventListener('click',ev=>{
   case 'hopen':{if(S.cur){toast('Encerre a rodada atual antes');return}const k=S.hist.findIndex(h=>h.id===id);S.cur=S.hist.splice(k,1)[0];tab='rodada';save();break}
   case 'hdel':if(!confirmBtn(el))return;S.hist=S.hist.filter(h=>h.id!==id);save();break;
   case 'pixcopy':copy(S.pix.k,'Chave PIX copiada');return;
-  case 'jogos':jv=null;openJogos();return;
+  case 'jogos':jv=null;jcot=null;jpi=0;$('#sheetIn').scrollTop=0;openJogos();return;
   case 'shut2':$('#sheet').hidden=true;render();return;
-  case 'juse':{const o=planos(jv!=null?jv:arrec(r))[i];if(!o)return;r.jogos=o.c.map(x=>({...x}));save();openJogos();toast('Jogos registrados');return}
-  case 'jinc':case 'jdec':{const dz=+el.dataset.v,x=r.jogos.find(j=>j.d===dz);if(!x)return;x.q+=a==='jinc'?1:-1;if(x.q<=0)r.jogos=r.jogos.filter(j=>j!==x);save();openJogos();return}
-  case 'jadd':{const dz=+$('#jdSel').value;r.jogos=r.jogos||[];const x=r.jogos.find(j=>j.d===dz);if(x)x.q++;else r.jogos.push({d:dz,q:1});save();openJogos();return}
+  case 'jprod':jpi=i;jv=null;jcot=null;openJogos();return;
+  case 'juse':{const L=LOT[lotKey(r.prods[jpi])],o=L&&planosL(L,jv!=null?jv:arrP(r,jpi))[i];if(!o)return;r.jg=r.jg||{};r.jg[jpi]=o.c.map(x=>({...x}));save();openJogos();toast('Jogos registrados');return}
+  case 'jinc':case 'jdec':{const dz=+el.dataset.v,arr=jgs(r,jpi),x=arr.find(j=>j.d===dz);if(!x)return;x.q+=a==='jinc'?1:-1;if(x.q<=0)r.jg[jpi]=arr.filter(j=>j!==x);save();openJogos();return}
+  case 'jadd':{const L=LOT[lotKey(r.prods[jpi])];if(!L)return;const sel=$('#jdSel'),dz=sel?+sel.value:L.min,arr=jgs(r,jpi),x=arr.find(j=>j.d===dz);if(x)x.q++;else arr.push({d:dz,q:1});save();openJogos();return}
   case 'jcopy':copy(prestacao(r),'Prestação de contas copiada');return;
   case 'impTog':impOpen=!impOpen;break;
   case 'impGo':{const ls=$('#impTxt').value.split(/\n+/);let n=0;const vist=new Set();for(const l of ls){const nm=limpaNome(l);if(!nm||vist.has(low(nm)))continue;vist.add(low(nm));if(S.base.some(b=>low(b.name)===low(nm)))continue;S.base.push({id:uid(),name:nm,usual:1});n++}
