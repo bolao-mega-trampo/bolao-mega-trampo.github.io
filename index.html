@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bolão Mega Sena</title>
+<meta name="theme-color" content="#2a2f3a">
+<meta name="description" content="Organiza as rodadas do Bolão Mega Sena e gera a lista pronta para o WhatsApp.">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Bolão 💰">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: ferramenta de bolso do admin, direta e caprichada
+   IDEA: cofre do bolão — grafite sóbrio com o âmbar do dinheiro em destaque
+   PICTURE: card-herói com arrecadação, cotas e contagem regressiva; logo abaixo a lista
+   COLOUR+TYPE: grafite + âmbar (paleta C), fundo claro; Outfit + Inter
+   LAYOUT: coluna única, abas no topo, barra de copiar fixa no rodapé */
+:root{color-scheme:light;--bg:#f4f5f7;--ink:#16181d;--card:#fff;--line:#e4e6ea;--mute:#646a78;--pri:#c46a00;--fill:#c46a00;--pri2:#fff1dc;--deep:#121419;--volt:#ffb020;--ok:#0b9b74;--ok2:#ddf6ee;--red:#d93649;--sh:0 1px 2px #1214190d,0 8px 24px #12141914}
+:root[data-mode=dark]{color-scheme:dark;--bg:#0e0f12;--ink:#eceef2;--card:#17191e;--line:#2a2d35;--mute:#9ba1ae;--pri:#ffb84d;--fill:#d97706;--pri2:#2b2416;--ok:#3ddbaa;--ok2:#11372d;--red:#ff6b7d;--sh:0 1px 2px #0006,0 8px 24px #0005}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:96px}
+h1,h2,h3{font-family:Outfit,system-ui,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 14px;font-weight:600}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+input,textarea,select{font-size:16px;min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:8px 12px;width:100%}
+.wrap{max-width:720px;margin:0 auto;padding:0 max(4vw,14px)}
+.mute{color:var(--mute);font-size:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:radial-gradient(120% 140% at 85% 0%,#6b7488 0%,#2a2f3a 45%,var(--deep) 100%);color:#fff;padding:calc(20px + env(safe-area-inset-top)) 0 0;position:relative;overflow:hidden}
+.top::after{content:"";position:absolute;right:-26px;top:-14px;width:170px;height:200px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9.5 2.5h5l-1.4 3h-2.2z' fill='%23ffb020' opacity='.14'/%3E%3Cpath d='M12 6.6c-4.6 0-7.2 4.3-7.2 7.8 0 3.2 2.7 4.6 7.2 4.6s7.2-1.4 7.2-4.6c0-3.5-2.6-7.8-7.2-7.8z' fill='%23ffb020' opacity='.14'/%3E%3C/svg%3E") no-repeat center/contain;pointer-events:none}
+.top .wrap{position:relative;z-index:1}
+.tabs button{min-width:0}@media(max-width:380px){.tabs{gap:0}.tabs button{padding:0 5px;font-size:14.5px}}
+.modo[hidden]{display:none}
+.hbtns{position:absolute;right:max(4vw,14px);top:calc(16px + env(safe-area-inset-top));display:flex;gap:6px;z-index:2}
+.modo{width:42px;min-height:42px;padding:0;border-radius:50%;background:#ffffff1f;border-color:#ffffff40;color:#fff;font-size:20px;z-index:2}
+.top h1{font-size:clamp(18px,5.4vw,30px);padding-right:148px;white-space:nowrap;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
+.bolt{width:30px;height:30px;flex:none}
+.tabs{display:flex;gap:4px;margin-top:14px;overflow-x:auto}
+.tabs button{flex:1 0 auto;padding:0 10px;background:transparent;border:0;color:#ffffffb8;border-radius:12px 12px 0 0}
+.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+</style>
+<header class="top"><div class="hbtns"><button class="modo" data-act="tour" id="helpBtn" aria-label="Ajuda e tour" style="font-family:Outfit,sans-serif;font-weight:800">?</button><button class="modo inst" data-act="inst" aria-label="Colocar na tela inicial">📲</button><button class="modo" data-act="modoTema" id="modoBtn" aria-label="Alternar tema claro/escuro">🌙</button></div><div class="wrap">
+  <h1><svg class="bolt" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 2.5h5l-1.4 3h-2.2z" fill="#ffb020"/><path d="M12 6.6c-4.6 0-7.2 4.3-7.2 7.8 0 3.2 2.7 4.6 7.2 4.6s7.2-1.4 7.2-4.6c0-3.5-2.6-7.8-7.2-7.8z" fill="#ffb020"/><rect x="9.6" y="5.4" width="4.8" height="1.8" rx=".9" fill="#8a4a00"/><text x="12" y="16.9" text-anchor="middle" font-size="7.5" font-weight="800" fill="#121419" font-family="Outfit,sans-serif">$</text></svg>Bolão Mega Sena</h1>
+  <nav class="tabs" role="tablist">
+    <button data-act="tab" data-v="rodada" role="tab">Rodada</button>
+    <button data-act="tab" data-v="base" role="tab">Cadastros</button>
+    <button data-act="tab" data-v="hist" role="tab">Histórico</button>
+    <button data-act="tab" data-v="backup" role="tab">Backup</button>
+  </nav>
+</div></header>
+
+<style>
+.card{background:var(--card);border:1px solid var(--line);box-shadow:var(--sh);border-radius:20px;padding:16px;margin-top:14px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border-radius:999px;min-height:40px}
+.chip[aria-pressed=true]{background:var(--fill);color:#fff;border-color:var(--fill)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+label.f{display:block;font-size:14px;color:var(--mute);font-weight:500}
+label.f input{margin-top:4px;color:var(--ink)}
+.pr{display:grid;grid-template-columns:96px minmax(0,1fr);gap:8px;align-items:end}
+.pbox{margin-top:10px;padding:10px 12px 12px;border-radius:14px;background:#eef0f3;border:1px solid #dfe2e8}
+.pbox:nth-of-type(odd){background:#fff8e3;border-color:#f6e4a6}
+.ptit{font-family:Outfit,sans-serif;font-weight:700;font-size:16px;margin-bottom:6px}
+.pbox input{background:#fff}
+:root[data-mode=dark] .pbox{background:#1d2027;border-color:#30343e}
+:root[data-mode=dark] .pbox:nth-of-type(odd){background:#262238;border-color:#4a4022}
+:root[data-mode=dark] .pbox input{background:#0f1014}
+.btn-main{background:linear-gradient(135deg,#e8901a,#c46a00);color:#fff;border:0;box-shadow:0 6px 16px #c46a0047;width:100%;font-size:17px}
+.btn-volt{background:var(--volt);color:#2a1a00;border-color:#e09a10}
+.btn-danger{color:var(--red)}
+.score{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:12px;align-items:end}
+.big{font-family:Outfit,sans-serif;font-weight:800;font-size:clamp(34px,9vw,48px);line-height:1;white-space:nowrap}
+.bar{height:10px;border-radius:99px;background:#ffffff2e;overflow:hidden;margin-top:10px}
+.bar i{display:block;height:100%;background:var(--volt);border-radius:99px;box-shadow:0 0 12px #ffb02099}
+:root[data-mode=dark] body{background:radial-gradient(90% 420px at 80% 60px,#d9770633,transparent 70%),radial-gradient(70% 380px at 0% 100%,#ffb0200d,transparent 70%),#0e0f12;background-attachment:fixed}
+:root[data-mode=dark] .card,:root[data-mode=dark] .list{background:linear-gradient(180deg,#1a1c22,#141519);border-color:#2a2d36}
+:root[data-mode=dark] input,:root[data-mode=dark] textarea{background:#0f1014;border-color:#30343e}
+:root[data-mode=dark] button:not(.ih,.modo,.btn-main,.btn-volt,.tabs button,.hero button){background:#1f2229;border-color:#343843}
+:root[data-mode=dark] .btn-main{background:linear-gradient(135deg,#f0961a,#c46a00);box-shadow:0 6px 22px #d9770655}
+:root[data-mode=dark] .btn-volt{background:var(--volt);color:#2a1a00;box-shadow:0 6px 20px #ffb02040}
+:root[data-mode=dark] .chip[aria-pressed=true]{background:linear-gradient(135deg,#f0961a,#c46a00);border-color:#f0a640;box-shadow:0 0 14px #d9770655}
+:root[data-mode=dark] .seg button[aria-pressed=true]{background:#3a2c14;border-color:#f0a640;color:#ffe2b3}
+:root[data-mode=dark] .brow .nm{white-space:normal}
+.num{color:#ffb84d}
+:root[data-mode=dark] .st.ok{box-shadow:0 0 12px #3ddbaa2e}
+:root[data-mode=dark] .ed{background:#22252d}
+:root[data-mode=dark] .ih[aria-expanded=true]{background:#252830}
+:root[data-mode=dark] .tabs button[aria-selected=true]{background:#0e0f12}
+:root[data-mode=dark] .top{background:radial-gradient(120% 140% at 85% 0%,#6b7488 0%,#2a2f3a 45%,#0c0d10 100%)}
+:root[data-mode=dark] pre.msg{background:#0f1014;border:1px solid #2a2d35}
+:root[data-mode=dark] .dock{background:#0e0f12d9}
+:root[data-mode=dark] .hero button:not(.btn-volt){background:#ffffff1a;border-color:#ffffff40}
+:root[data-mode=dark] .card.hero{background:radial-gradient(140% 120% at 100% 0%,#6b7488 0%,#2f3542 50%,#121419 100%);border:0;box-shadow:0 0 0 1px #ffffff1f,0 14px 40px #c46a0038}
+:root[data-mode=dark] .st.pd{border-color:#3d414c}
+.st.ok.qu{cursor:pointer;padding:6px 12px}
+.st.pd.qp{cursor:pointer;border:1.5px solid var(--pri);color:var(--pri);background:var(--pri2);padding:6px 12px}
+.hero{background:radial-gradient(140% 120% at 100% 0%,#6b7488 0%,#2f3542 50%,var(--deep) 100%);color:#fff;border:0;box-shadow:0 14px 34px #2a2f3a40}
+.hero .mute{color:#ffffffb3}.hero .pp{border-color:#ffffff33}
+.hero button{background:#ffffff1f;color:#fff;border-color:#ffffff40}.hero .btn-volt{background:var(--volt);color:#2a1a00;border-color:var(--volt)}
+.cd{display:inline-flex;align-items:center;gap:6px;background:#ffb02026;color:var(--volt);font-weight:600;font-size:14px;padding:4px 10px;border-radius:99px;white-space:nowrap}
+.pp{display:flex;justify-content:space-between;gap:8px;font-size:15px;padding:3px 0;border-bottom:1px dashed var(--line)}
+.pp b{white-space:nowrap}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.seg button{font-size:14px;padding:0 6px}
+.sub{position:sticky;top:0;z-index:3;margin:0 calc(-1*max(4vw,14px));padding:12px max(4vw,14px) 8px;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px)}
+.seg button[aria-pressed=true]{background:var(--pri2);border-color:var(--pri);color:var(--pri)}
+</style>
+<main class="wrap" id="app"></main>
+<footer class="rod">Bolão 💰 <span id="ver"></span> - by Thiago</footer>
+
+<style>
+.list{margin-top:10px;border:1px solid var(--line);box-shadow:var(--sh);border-radius:20px;background:var(--card);overflow:hidden}
+.it{border-bottom:1px solid var(--line)}
+.it:last-child{border-bottom:0}
+.ih{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;border:0;border-radius:0;background:transparent;text-align:left;padding:8px 14px;min-height:56px}
+.ih[aria-expanded=true]{background:var(--pri2)}
+.brow{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:10px 14px}
+.brow[hidden]{display:none}
+.chk{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:15px;font-weight:600;color:var(--pri);min-height:40px;cursor:pointer}
+.chk input{width:22px;height:22px;min-height:0;margin:0;accent-color:var(--fill);flex:none}
+input:disabled{opacity:.55;background:var(--bg)!important;cursor:not-allowed}
+.lerbtn{flex:none;min-height:44px;font-size:12.5px;line-height:1.15;padding:4px 10px;color:var(--pri);border-color:var(--pri);background:var(--pri2)}
+.cprev{max-height:34vh;overflow:auto;border:1px solid var(--line);border-radius:12px;background:#fff;text-align:center}
+.cprev img,.cprev canvas{max-width:100%;display:block;margin:0 auto}
+.cres{padding:12px 14px;border-radius:14px;background:var(--pri2)}
+.cres b.v{font-family:Outfit,sans-serif;font-size:20px}
+.cpick{max-height:28vh;overflow:auto;border:1px solid var(--line);border-radius:12px}
+.cpick button{display:flex;justify-content:space-between;width:100%;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;text-align:left;min-height:44px}
+.cpick button.on{background:var(--pri2);color:var(--pri)}
+.prog{height:8px;border-radius:9px;background:var(--line);overflow:hidden}.prog i{display:block;height:100%;width:0;background:var(--fill);transition:width .2s}
+.rod{text-align:center;color:var(--mute);font-size:13px;padding:28px 16px 12px}
+.tour{position:fixed;inset:0;z-index:20}.tour[hidden]{display:none}
+.spot{position:fixed;border-radius:16px;box-shadow:0 0 0 9999px #0b0c0eb8,0 0 0 3px var(--volt);transition:all .3s ease;pointer-events:none}
+.spot.none{box-shadow:0 0 0 9999px #0b0c0eb8;width:0!important;height:0!important}
+.ttip{position:fixed;left:max(4vw,14px);right:max(4vw,14px);max-width:460px;margin:0 auto;background:var(--card);color:var(--ink);border-radius:20px;padding:16px;box-shadow:0 20px 50px #0007;transition:top .3s ease}
+.ttip h3{font-size:20px;margin:4px 0 6px}.ttip p{margin:0 0 12px;font-size:15.5px}
+.tstep{display:flex;gap:5px}.tstep i{width:7px;height:7px;border-radius:9px;background:var(--line)}.tstep i.on{background:var(--pri);width:18px}
+.tbtns{display:flex;gap:8px;align-items:center}.tlink{border:0;background:transparent;color:var(--mute);padding:0 6px}
+.steps{margin:0;padding:0;list-style:none;counter-reset:s;display:grid;gap:8px}
+.steps[hidden]{display:none}
+.steps li{counter-increment:s;display:grid;grid-template-columns:32px minmax(0,1fr);gap:10px;align-items:center;padding:10px 12px;border-radius:14px;background:var(--pri2)}
+.steps li::before{content:counter(s);width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--fill);color:#fff;font-family:Outfit,sans-serif;font-weight:700}
+.ico{display:inline-block;padding:0 6px;border-radius:6px;background:var(--card);border:1px solid var(--line)}
+.warn{margin:0;padding:10px 12px;border-radius:14px;background:#fff8e3;border:1px solid #f6e4a6;font-size:14px}
+:root[data-mode=dark] .warn{background:#262238;border-color:#4a4022}
+.armed{background:var(--red)!important;color:#fff!important;border-color:var(--red)!important;animation:pulse 1s ease-in-out infinite alternate}
+@keyframes pulse{from{box-shadow:0 0 0 0 #d9364955}to{box-shadow:0 0 0 6px #d9364900}}
+.mrow{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px;margin-top:6px}
+.mrow button{padding:0;font-size:24px;line-height:1}.mrow button:disabled{opacity:.35;cursor:default}
+.mrow select{font-weight:600;appearance:auto}
+.tip{display:grid;gap:4px;margin-top:12px;padding:12px 14px;border-radius:14px;background:#fff8e3;border:1px solid #f6e4a6;font-size:15px}
+.tipv{font-family:Outfit,sans-serif;font-size:22px;white-space:nowrap}
+:root[data-mode=dark] .tip{background:#262238;border-color:#4a4022}
+.gp{margin-top:10px;border:1px solid var(--line);border-radius:14px;background:var(--pri2)}
+.gp summary{list-style:none;display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:48px;padding:0 14px;cursor:pointer;font-weight:600;color:var(--pri)}
+.gp summary::-webkit-details-marker{display:none}
+.chev{flex:none;transition:transform .2s}.gp[open] .chev{transform:rotate(180deg)}
+.gp table{margin:0;padding:0 14px 8px;display:table;background:var(--card);border-radius:0 0 14px 14px}
+.gp td{padding:8px 14px}
+.tw{position:relative;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.tw .hl,.tw textarea{font:16px/1.5 Inter,system-ui,sans-serif;padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;letter-spacing:0;margin:0}
+.tw .hl{position:absolute;inset:0;color:transparent;pointer-events:none;overflow:hidden}
+.tw .hl mark{color:transparent;background:var(--pri2);border-radius:5px;box-shadow:0 0 0 1.5px var(--pri)}
+.tw textarea{position:relative;display:block;background:transparent;border:0;min-height:200px;resize:none;overflow:hidden}
+:root[data-mode=dark] .tw{background:#0f1014;border-color:#30343e}:root[data-mode=dark] .tw textarea{background:transparent}
+.bc{grid-column:2/-1;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ctl{display:flex;align-items:center;gap:6px}.bc .ctl button{width:40px;min-height:40px;padding:0;font-size:20px}.bc .ctl span{min-width:2ch;text-align:center;font-family:Outfit,sans-serif;font-weight:800;font-size:18px}
+.prow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px dashed var(--line)}.prow.on{background:var(--pri2);border-radius:10px;padding-inline:8px}
+.pf{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,.6fr);gap:8px;margin-top:8px}
+@media(max-width:480px){.pf{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.pf label:first-child{grid-column:1/-1}}
+.sheet{position:fixed;inset:0;background:#0b0c0e99;display:flex;align-items:flex-end;justify-content:center;z-index:8}
+.sheet[hidden]{display:none}
+.sheet .in{background:var(--card);color:var(--ink);width:min(720px,100%);max-height:88vh;border-radius:22px 22px 0 0;padding:16px max(4vw,14px) calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;box-shadow:0 -10px 40px #0004}
+.sheet pre.msg{flex:1;max-height:none;margin:0}
+.num{font-family:Outfit,sans-serif;color:var(--mute);font-size:15px}
+.nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nt{font-size:13px;color:var(--mute)}
+.st{font-size:13px;font-weight:600;padding:4px 10px;border-radius:99px;white-space:nowrap}
+.st.ok{background:var(--ok2);color:var(--ok)}
+.st.pd{background:transparent;color:var(--mute);border:1px dashed var(--line)}
+.ed{padding:4px 14px 16px;background:var(--pri2)}
+.stp{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0}
+.stp .ctl{display:flex;align-items:center;gap:6px}
+.stp .ctl button{width:44px;padding:0;font-size:22px}
+.stp .ctl span{min-width:2ch;text-align:center;font-family:Outfit,sans-serif;font-size:22px;font-weight:800}
+.dock{position:fixed;left:0;right:0;bottom:0;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-top:1px solid var(--line);padding:10px 0 calc(10px + env(safe-area-inset-bottom))}
+.dock .wrap{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+pre.msg{white-space:pre-wrap;font:14px/1.45 Inter,sans-serif;background:var(--bg);border-radius:12px;padding:12px;max-height:360px;overflow:auto;margin:10px 0 0}
+.toast{position:fixed;left:50%;top:calc(16px + env(safe-area-inset-top));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9;max-width:90vw;text-align:center}
+.toast.on{opacity:1}
+table{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}
+td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
+td.n,th.n{text-align:right;white-space:nowrap}
+@media(max-width:480px){.score{grid-template-columns:minmax(0,1fr)}}
+.hr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;padding:12px}
+.hr .a button{background:var(--card)}
+.hrs .pbox:nth-child(odd){background:#eef0f3;border-color:#dfe2e8}.hrs .pbox:nth-child(even){background:#fff8e3;border-color:#f6e4a6}
+:root[data-mode=dark] .hrs .pbox:nth-child(odd){background:#1d2027;border-color:#30343e}:root[data-mode=dark] .hrs .pbox:nth-child(even){background:#262238;border-color:#4a4022}.hr .a{grid-column:1/-1;display:flex;gap:6px}.hr .a button{flex:1;min-height:40px}
+</style>
+<div class="dock" id="dock" hidden><div class="wrap">
+  <button class="btn-main" data-act="copy">Copiar para o WhatsApp</button>
+  <button data-act="prev">👁 Prévia</button>
+</div></div>
+<div class="sheet" id="sheet" hidden data-act="shut"><div class="in" role="dialog" aria-label="Prévia da mensagem" id="sheetIn"></div></div>
+<input type="file" id="compFile" accept="application/pdf,image/*" hidden>
+<div class="sheet" id="compS" hidden data-act="cshut"><div class="in" role="dialog" aria-label="Comprovante" id="compIn"></div></div>
+<div class="sheet" id="instS" hidden data-act="ishut"><div class="in" role="dialog" aria-label="Colocar na tela inicial">
+  <div class="row" style="justify-content:space-between"><h3 style="font-size:20px">📲 Colocar na tela inicial</h3><button data-act="ishut" aria-label="Fechar">✕</button></div>
+  <p class="mute" style="margin:0">Assim o app abre com um toque, como um aplicativo. Os celulares não deixam um site criar o atalho sozinho, mas são só 3 passos:</p>
+  <div class="seg" style="grid-template-columns:repeat(2,minmax(0,1fr))"><button data-act="iplat" data-v="and" id="ipAnd">Android</button><button data-act="iplat" data-v="ios" id="ipIos">iPhone</button></div>
+  <ol class="steps" id="stAnd">
+   <li><span>Abra este link no <b>Chrome</b>.</span></li>
+   <li><span>Toque nos <b>3 pontinhos ⋮</b> no canto de cima.</span></li>
+   <li><span>Toque em <b>"Adicionar à tela inicial"</b> (ou "Instalar app") e confirme em <b>Adicionar</b>.</span></li>
+  </ol>
+  <ol class="steps" id="stIos" hidden>
+   <li><span>Abra este link no <b>Safari</b>.</span></li>
+   <li><span>Toque no botão <b>Compartilhar</b> <span class="ico">⬆︎</span> (quadrado com seta, embaixo da tela).</span></li>
+   <li><span>Role e toque em <b>"Adicionar à Tela de Início"</b> e depois em <b>Adicionar</b>.</span></li>
+  </ol>
+  <p class="warn">⚠️ Use sempre o mesmo atalho para abrir. Os dados ficam guardados no navegador onde foram lançados; abrindo por outro navegador ou outro app, a lista aparece vazia.</p>
+</div></div>
+<div class="tour" id="tour" hidden><div class="spot" id="spot"></div><div class="ttip" id="ttip" role="dialog" aria-live="polite">
+  <div class="tstep" id="tstep"></div><h3 id="ttit"></h3><p id="ttxt"></p>
+  <div class="tbtns"><button data-act="tskip" class="tlink">Pular</button><span style="flex:1"></span><button data-act="tprev" id="tprev">Voltar</button><button class="btn-main" data-act="tnext" id="tnext" style="width:auto;padding:0 18px">Próximo</button></div>
+</div></div>
+<div class="toast" id="toast" role="status"></div>
+<textarea id="clip" style="position:fixed;left:-9999px;top:0" aria-hidden="true" tabindex="-1"></textarea>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const CAT0=[{n:'Mega-Sena',s:'Mega',c:'M'},{n:'+Milionária',s:'Milionária',c:'M'},{n:'Quina',s:'Quina',c:'Q'},{n:'Lotofácil',s:'Lotofácil',c:'L'},{n:'Dupla Sena',s:'Dupla Sena',c:'D'},{n:'Dia de Sorte',s:'Dia de Sorte',c:'DS'},{n:'Timemania',s:'Timemania',c:'T'},{n:'Lotomania',s:'Lotomania',c:'LM'},{n:'Super Sete',s:'Super Sete',c:'S'}];
+const SEED=[];
+const USUAL={};
+const KEY='bolao-dinheiro-v1';
+const uid=()=>Math.random().toString(36).slice(2,9);
+const p2=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`};
+const brl=v=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dm=s=>{const [y,m,d]=s.split('-');return `${d}/${m}`};
+const hh=s=>{const [h,m]=s.split(':');return m==='00'?`${+h}h`:`${+h}h${m}`};
+const cd=r=>{const [y,m,d]=r.prazo.split('-'),[H,M]=r.hora.split(':');let s=Math.round((new Date(+y,+m-1,+d,+H,+M)-new Date())/60000);if(s<=0)return '🔒 Apostas encerradas';const dd=Math.floor(s/1440),hr=Math.floor(s%1440/60),mi=s%60;return '⏳ Faltam '+(dd?dd+'d ':'')+(dd||hr?hr+'h ':'')+mi+'min'};
+const mes=k=>{const [y,m]=k.split('-');return new Date(+y,+m-1,1).toLocaleDateString('pt-BR',{month:'long',year:'numeric'})};
+
+const TK='bolao-dinheiro-tema';
+const tema=m=>{document.documentElement.dataset.mode=m;const b=$('#modoBtn');if(b)b.textContent=m==='dark'?'☀️':'🌙'};
+let S,stored=true;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){stored=false}
+if(!S)S={cat:CAT0.map(c=>({id:uid(),...c})),base:SEED.map(n=>({id:uid(),name:n,usual:1})),cur:null,hist:[],seeded:true};
+if(!S.cat)S.cat=CAT0.map(c=>({id:uid(),...c}));
+let pform={n:'',s:'',c:'',id:null};
+const abc=(a,b)=>a.name.localeCompare(b.name,'pt-BR',{sensitivity:'base'});
+const ordena=()=>{S.base.sort(abc);if(S.cur)S.cur.e.sort(abc)};
+const low=s=>String(s).trim().toLowerCase();
+function sync(){const r=S.cur;if(!r)return 0;r.out=r.out||[];let n=0;
+  for(const b of S.base){if(!r.e.some(e=>low(e.name)===low(b.name))&&!r.out.includes(low(b.name))){r.e.push({id:uid(),name:b.name,q:r.prods.map(()=>1),ok:false});n++}}
+  return n}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){stored=false}};
+ordena();{let z=0;if(S.cur)for(const e of S.cur.e)if(!e.q.some(Boolean)){e.q=S.cur.prods.map(()=>1);z++}if(sync()||z){ordena();save()}}
+
+let hm=null,sub='part',tab='rodada',open=null,q='',form=null,armed=null;
+const toast=t=>{const el=$('#toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('on'),2200)};
+
+const nota=(qq,prods)=>{const s=qq.map((n,i)=>n?(n===1?'':n)+prods[i].c:'').filter(Boolean).join('/');return s||prods.map(p=>p.c).join('/')};
+const tot=r=>r.prods.map((p,i)=>r.e.reduce((a,e)=>a+(e.ok?e.q[i]:0),0));
+const cotaOf=(r,i)=>{const c=r.prods[i]&&r.prods[i].cota;return c?toNum(c):toNum(r.cota)};
+const difere=r=>r.prods.some((_,i)=>cotaOf(r,i)!==cotaOf(r,0));
+const valor=(r,e)=>e.q.reduce((a,n,i)=>a+n*cotaOf(r,i),0);
+const arrec=r=>tot(r).reduce((a,n,i)=>a+n*cotaOf(r,i),0);
+const umCada=r=>r.prods.reduce((a,_,i)=>a+cotaOf(r,i),0);
+function cotaTxt(r){if(!difere(r))return brl(cotaOf(r,0));const g=[];r.prods.forEach((p,i)=>{const v=cotaOf(r,i),x=g.find(y=>y.v===v);if(x)x.n.push(p.s);else g.push({v,n:[p.s]})});
+  const e=a=>a.length>1?a.slice(0,-1).join(', ')+' e '+a.at(-1):a[0];return e(g.map(x=>`${brl(x.v)} (${e(x.n)})`))}
+
+function toNum(v){if(typeof v==='number')return v;const n=parseFloat(String(v||'').replace(/\./g,'').replace(',','.'));return isNaN(n)?0:n}
+function moneyFmt(v){if(v===''||v==null)return '';const n=toNum(v);return n?n.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):String(v)}
+const TOK=['{produtos}','{acumulada}','{premios}','{cota}','{dia}','{hora}'];
+const cnt=(s,t)=>s.split(t).length-1;
+const hlTpl=s=>esc(s).replace(/\{(produtos|acumulada|premios|cota|dia|hora)\}/g,'<mark>$&</mark>')+'\n';
+function tplPreview(t){const r=S.cur||{prods:[{s:'Mega',premio:'45'}],cota:15,prazo:today(),hora:'12:00'};const o=S.tpl;S.tpl=t;const x=head({...r,head:null});S.tpl=o;return x}
+let tplLast=null;
+function premio(v){
+  const n=parseFloat(String(v).replace(/\./g,'').replace(',','.'));
+  if(!/^\s*[\d.,]+\s*$/.test(String(v))||!n)return String(v);
+  const f=x=>x.toLocaleString('pt-BR',{maximumFractionDigits:2});
+  if(n>=1000){const b=n/1000;return `R$ ${f(b)} ${b<2?'bilhão':'bilhões'}`}
+  return `R$ ${f(n)} ${n<2?'milhão':'milhões'}`;
+}
+const DEF_TPL='🚨 Turma!\n{produtos} {acumulada}!!! 💰🍀\n{premios}O valor da cota é {cota}.\n⏰ Encerramento das apostas: dia {dia}, às {hora}.\nQuem for participar, envie o pagamento antes do horário. Boa sorte a todos! 🤞';
+function head(r){
+  if(r.head)return r.head;
+  const ns=r.prods.map(p=>p.s);
+  const tit=ns.length>1?ns.slice(0,-1).join(', ')+' & '+ns.at(-1):ns[0];
+  const pr=r.prods.filter(p=>p.premio).map(p=>`🏆 ${p.s}: ${premio(p.premio)}\n`).join('');
+  const v={produtos:tit,acumulada:ns.length>1?'estão acumuladas':'está acumulada',premios:pr,cota:cotaTxt(r),dia:dm(r.prazo),hora:hh(r.hora)};
+  return (S.tpl||DEF_TPL).replace(/\{(\w+)\}/g,(m,k)=>k in v?v[k]:m);
+}
+const brlC=v=>Number.isInteger(v)?'R$ '+v.toLocaleString('pt-BR'):brl(v);
+function totLinha(r){const n=tot(r).reduce((a,b)=>a+b,0);if(!n)return '';const s=`${n} ${n===1?'cota':'cotas'} · ${brl(arrec(r))}`;return difere(r)?s:`${s} (${n} × ${brlC(cotaOf(r,0))})`}
+function msg(r,onlyList){
+  let i=0;const L=[];
+  for(const e of r.e){
+    if(!e.ok&&r.modo==='ocultar')continue;i++;
+    L.push(!e.ok&&r.modo==='x'?`${p2(i)} - ❌❌❌❌`:`${p2(i)} - ${e.name}-${nota(e.q,r.prods)}${e.ok?'✅':''}`);
+  }
+  const fim=S.totLinha===false?'':totLinha(r);
+  return (onlyList?'':head(r).trim()+'\n\nParticipantes:\n\n')+L.join('\n')+(fim?'\n\n'+fim:'');
+}
+let editHead=false;
+function vSheet(){
+  const r=S.cur;if(!r)return '';
+  if(editHead)return `<div class="row" style="justify-content:space-between"><h3 style="font-size:20px">Editar texto do aviso</h3><button data-act="hcancel" aria-label="Cancelar">✕</button></div>
+   <p class="mute" style="margin:0">Vale só para esta rodada. A lista de participantes continua sendo montada sozinha embaixo do texto.</p>
+   <textarea id="headTxt" rows="9" style="flex:1;min-height:180px;line-height:1.45">${esc(head(r))}</textarea>
+   <div class="grid2"><button class="btn-main" data-act="hsave">Salvar texto</button><button data-act="hreset">Voltar ao padrão</button></div>`;
+  return `<div class="row" style="justify-content:space-between"><h3 style="font-size:20px">Prévia da mensagem</h3><button data-act="shut" aria-label="Fechar">✕</button></div>
+   ${r.head?'<p class="mute" style="margin:0">✎ Texto personalizado nesta rodada — se mudar produto, data ou hora, ajuste o texto também.</p>':''}
+   <pre class="msg" id="prev" style="margin:0">${esc(msg(r))}</pre>
+   <button data-act="hedit">✎ Editar texto do aviso</button>
+   <div class="grid2"><button class="btn-main" data-act="copy">Copiar tudo</button><button data-act="copyList">Só a lista</button></div>`;
+}
+const VERSAO_APP='v1';
+let instEv=null;
+const standalone=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(x){return false}};
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e});
+window.addEventListener('appinstalled',()=>{const b=$('[data-act=inst]');if(b)b.hidden=true});
+if(standalone()){const b=$('[data-act=inst]');if(b)b.hidden=true}
+try{if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')&&window.top===window)navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(x){}
+const TOUR=[
+ {t:'Bem-vindo! 💰',x:'Este app organiza as rodadas do bolão e monta a lista pronta para o WhatsApp. Em 1 minuto eu mostro o principal.'},
+ {s:'.hbtns',t:'Botões do topo',x:'? abre este passo a passo de novo. 📲 coloca o app na tela inicial do celular, como um aplicativo (depois de instalado, esse botão some). 🌙 alterna entre tema claro e escuro.'},
+ {s:'.tabs',t:'As 4 abas',x:'Rodada: onde você lança os pagamentos. Cadastros: participantes, produtos e texto. Histórico: balanço do mês. Backup: cópia de segurança dos dados.'},
+ {tab:'rodada',s:'.chips',need:'form',t:'Abrir uma rodada',x:'Toque nos produtos que vão ser jogados. Cada um ganha um bloco para sigla e prêmio — o prêmio é em milhões: 100 = R$ 100 milhões.'},
+ {tab:'rodada',s:'[data-act=fsave]',need:'form',t:'Tudo pronto?',x:'Confira cota, dia e hora e toque aqui. Todos da lista fixa entram com 1 cota.'},
+ {tab:'rodada',s:'.hero',t:'Resumo da rodada',x:'Aqui aparecem o valor arrecadado, as cotas de cada produto, quantos já pagaram e o tempo até encerrar.'},
+ {tab:'rodada',s:'#lista',t:'Chegou um comprovante?',x:'Pagou 1 cota? Toque direto em "Marcar pago" e pronto, vira ✅ (tocou errado? toque no ✅ Pago para desfazer). Pagou mais? Toque no nome, ajuste com + e −, confira com o Pix e toque em Confirmar ✅. Recebeu o comprovante no WhatsApp? Segure nele → Compartilhar → Bolão 💰 (ou use 📄 Ler comprovante) e o app sugere quem pagou.'},
+ {tab:'rodada',s:'.card .seg',t:'Quem não pagou',x:'Escolha como aparece na lista: nome sem ✅ (na abertura), ❌❌❌❌ ou some da lista e a numeração se ajusta.'},
+ {tab:'rodada',s:'#dock',t:'Mandar para o grupo',x:'"Copiar para o WhatsApp" copia a mensagem completa — é só colar no grupo. "👁 Prévia" mostra antes e deixa editar o texto do aviso.'},
+ {tab:'rodada',s:'[data-act=close]',t:'Fim da rodada',x:'Depois do prazo, toque em Encerrar rodada (confirma com um segundo toque). Ela vai para o Histórico com o balanço.'},
+ {tab:'base',s:'.sub',t:'Cadastros',x:'Participantes (sempre em ordem alfabética), produtos com nome e sigla, e o texto padrão do aviso.'},
+ {tab:'hist',s:'[data-v=hist]',t:'Histórico',x:'Escolha o mês, veja o total arrecadado e o gasto de cada um, e copie o balanço pronto para a turma.'},
+ {tab:'backup',s:'[data-v=backup]',t:'Backup',x:'Os dados ficam só neste celular. De vez em quando, copie o backup e mande para você mesmo no WhatsApp.'},
+ {s:'#helpBtn',t:'Ficou alguma dúvida?',x:'Toque neste botão ? (destacado aqui em cima) para rever este passo a passo quando quiser. Se a dúvida continuar, é só falar com o Thiago. Boa sorte! 🍀'}
+];
+let tI=-1,tTab=null;
+function tourGo(i){
+  if(i<0)i=0;if(i>=TOUR.length){tourEnd();return}
+  tI=i;const st=TOUR[i];
+  if(st.tab&&tab!==st.tab){tab=st.tab;form=st.tab==='rodada'?form:null;render()}
+  $('#tour').hidden=false;
+  $('#tstep').innerHTML=TOUR.map((_,k)=>`<i class="${k===i?'on':''}"></i>`).join('');
+  $('#ttit').textContent=st.t;$('#ttxt').textContent=st.x;
+  $('#tprev').hidden=i===0;$('#tnext').textContent=i===TOUR.length-1?'Concluir':'Próximo';
+  const el=st.s?document.querySelector(st.s):null,ok=el&&el.getClientRects().length>0&&!el.closest('[hidden]');
+  const sp=$('#spot'),tp=$('#ttip');
+  if(!ok){sp.className='spot none';sp.style.cssText='top:50%;left:50%';tp.style.top='';tp.style.bottom='';tp.style.top=Math.max(80,innerHeight/2-120)+'px';return}
+  const fixed=getComputedStyle(el).position==='fixed'||el.closest('.dock');
+  if(!fixed){const r0=el.getBoundingClientRect();window.scrollTo({top:Math.max(0,scrollY+r0.top-(r0.height>innerHeight*.45?90:innerHeight*.25)),behavior:'instant'})}
+  setTimeout(()=>{const r=el.getBoundingClientRect(),pad=6,th=tp.offsetHeight||220;
+    const hh=Math.min(r.height,innerHeight*.42);
+    sp.className='spot';sp.style.cssText=`top:${r.top-pad}px;left:${r.left-pad}px;width:${r.width+pad*2}px;height:${hh+pad*2}px`;
+    const below=r.top+hh+pad+14,above=r.top-pad-14-th;
+    let top=below+th<=innerHeight-10?below:(above>=10?above:innerHeight-th-10);
+    tp.style.top=Math.max(10,Math.min(top,innerHeight-th-10))+'px'},60);
+}
+function tourEnd(){$('#tour').hidden=true;tI=-1;try{localStorage.setItem('bolao-dinheiro-tour','1')}catch(x){}if(tTab){tab=tTab;tTab=null;render()}}
+window.addEventListener('resize',()=>{if(tI>=0)tourGo(tI)});
+/* ---------- leitura de comprovante (v8) ---------- */
+const semAc=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+const LBL=/^(nome|cpf|cnpj|institui|banco|ag[eê]ncia|conta|chave|tipo|valor|data|id|e2e|situa|documento|autentica|informa|dados|recebedor|favorecido|destino|para|pagador|origem|remetente|de$|quem)/i;
+function nomeDepois(L,i){for(let k=i;k<Math.min(i+6,L.length);k++){let l=L[k].trim();if(k===i){const m=l.match(/^[^:]{1,30}:\s*(.+)$/);if(!m)continue;l=m[1].trim()}l=l.replace(/^nome\s*:?\s*/i,'').trim();if(!l||LBL.test(l))continue;if(/[0-9*•]{3}/.test(l)||l.length<3)continue;if(!/^[A-Za-zÀ-ÿ.' ]+$/.test(l))continue;let n=l;const pr=(L[k+1]||'').trim();if(/^[A-Za-zÀ-ÿ]{2,}$/.test(pr)&&!LBL.test(pr))n+=' '+pr;return n.replace(/\s+/g,' ').trim()}return ''}
+function lerTexto(txt){const L=txt.split(/\r?\n/).map(l=>l.replace(/\s{2,}/g,'  ').trim()).filter(Boolean);let pg='';const iF=L.findIndex(l=>/favorecido/i.test(l));
+  for(let i=0;i<L.length;i++){const m=L[i].match(/^cliente\s*:\s*(.+)$/i);if(m&&(iF<0||i<iF)&&!pg)pg=m[1].trim()}
+  if(!pg){const i=L.findIndex(l=>/^(pagador|origem|remetente|quem pagou|dados do pagador|de\s*:|de$)/i.test(l));if(i>=0)pg=nomeDepois(L,i)}
+  let v=0;const vm=txt.match(/valor\s*:?\s*(?:R\$)?\s*([\d.]+,\d{2})/i)||txt.match(/R\$\s*([\d.]+,\d{2})/);if(vm)v=parseFloat(vm[1].replace(/\./g,'').replace(',','.'));
+  return{pagador:pg,valor:v}}
+const chaveNome=s=>semAc(s).replace(/[^a-z ]/g,' ').replace(/\s+/g,' ').trim();
+function casar(pg,nomes){const p=chaveNome(pg);if(!p)return{nomes:[],certeza:false};S.alias=S.alias||{};
+  if(S.alias[p]&&nomes.includes(S.alias[p]))return{nomes:[S.alias[p]],certeza:true,lembrado:true};
+  const tp=p.split(' ').filter(t=>t.length>=3),ok=[];
+  const lev=(a,b)=>{if(Math.abs(a.length-b.length)>1)return 9;let d=0,i=0,j=0;while(i<a.length&&j<b.length){if(a[i]===b[j]){i++;j++;continue}if(++d>1)return 9;if(a.length>b.length)i++;else if(b.length>a.length)j++;else{i++;j++}}return d+(a.length-i)+(b.length-j)};
+  const parecido=t=>tp.some(x=>x===t||(t.length>=4&&lev(x,t)<=1));
+  for(const n of nomes){const tn=chaveNome(n).split(' ').filter(t=>t.length>=3);if(tn.length&&tn.every(t=>tp.includes(t)))ok.push({n,s:2});else if(tn.some(t=>tp.includes(t))||tn.some(parecido))ok.push({n,s:1})}
+  ok.sort((a,b)=>b.s-a.s);return{nomes:ok.filter(x=>x.s===(ok[0]||{}).s).map(x=>x.n),certeza:(ok[0]||{}).s===2}}
+const carregar=src=>new Promise((ok,er)=>{if(document.querySelector(`script[src="${src}"]`))return ok();const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>er(new Error('Não consegui carregar '+src));document.head.appendChild(s)});
+let C=null;
+function cStatus(msg,pct){const el=$('#cst');if(el)el.textContent=msg;const b=$('#cbar');if(b)b.style.width=(pct||0)+'%'}
+async function ocr(img){cStatus('Preparando o leitor de imagem (na 1ª vez baixa uns 6 MB)…',5);
+  await carregar('lib/tesseract.min.js');
+  const w=await Tesseract.createWorker('por',1,{workerPath:'lib/worker.min.js',corePath:'lib/',langPath:'lib/lang',workerBlobURL:false,
+    logger:m=>{if(m.status==='recognizing text')cStatus('Lendo a imagem…',30+Math.round(m.progress*70));else if(/load/.test(m.status))cStatus('Preparando o leitor…',5+Math.round((m.progress||0)*25))}});
+  const r=await w.recognize(img);await w.terminate();return r.data.text}
+async function abrirComprovante(blob,nome){
+  if(!S.cur){toast('Abra uma rodada antes de ler comprovantes');return}
+  tab='rodada';form=null;render();
+  C={blob,nome:nome||'',lido:null,cand:[],esc:null,busca:''};
+  $('#compIn').innerHTML=`<div class="row" style="justify-content:space-between"><h3 style="font-size:20px">Comprovante</h3><button data-act="cshut" aria-label="Fechar">✕</button></div>
+   <div class="cprev" id="cprev"></div><div id="cbody"><p class="mute" id="cst" style="margin:0">Lendo o comprovante…</p><div class="prog"><i id="cbar"></i></div></div>`;
+  $('#compS').hidden=false;
+  try{
+    let txt='';const pv=$('#cprev');
+    if(/pdf/i.test(blob.type)||/\.pdf$/i.test(C.nome)){
+      cStatus('Abrindo o PDF…',10);await carregar('lib/pdf.min.js');pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js';
+      const doc=await pdfjsLib.getDocument({data:new Uint8Array(await blob.arrayBuffer())}).promise,pg=await doc.getPage(1);
+      const tc=await pg.getTextContent();let lines=[],last=null,cur='';
+      for(const it of tc.items){const y=it.transform?Math.round(it.transform[5]):0;if(last!==null&&Math.abs(y-last)>2){lines.push(cur);cur=''}cur+=(cur&&it.str?' ':'')+it.str;last=y;if(it.hasEOL){lines.push(cur);cur='';last=null}}
+      lines.push(cur);txt=lines.join('\n');
+      const vp=pg.getViewport({scale:2}),cv=document.createElement('canvas');cv.width=vp.width;cv.height=vp.height;const cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);
+      await pg.render({canvasContext:cx,viewport:vp}).promise;pv.appendChild(cv);
+      if(txt.replace(/\s/g,'').length<30)txt=await ocr(cv);
+    }else{
+      const url=URL.createObjectURL(blob),im=new Image();im.src=url;pv.appendChild(im);await im.decode().catch(()=>{});
+      const cv=document.createElement('canvas');cv.width=im.naturalWidth;cv.height=im.naturalHeight;const cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);cx.drawImage(im,0,0);
+      txt=await ocr(cv);
+    }
+    C.lido=lerTexto(txt);
+  }catch(err){C.lido={pagador:'',valor:0,erro:String(err&&err.message||err)}}
+  const nomes=S.cur.e.map(e=>e.name),m=casar(C.lido.pagador,nomes);C.cand=m.nomes;C.certeza=m.certeza;C.lembrado=m.lembrado;C.esc=m.nomes.length===1?m.nomes[0]:null;
+  vComp();
+}
+function cotasDe(r,v){if(!(v>0))return null;const s=umCada(r);const n=v/s;if(Math.abs(n-Math.round(n))<.01&&Math.round(n)>=1)return r.prods.map(()=>Math.round(n));
+  if(r.prods.length===1)return null;return null}
+function vComp(){const r=S.cur,L=C.lido||{},e=C.esc?r.e.find(x=>x.name===C.esc):null,q=cotasDe(r,L.valor);
+  const qtxt=q?`${nota(q,r.prods)} · ${brl(q.reduce((a,n,i)=>a+n*cotaOf(r,i),0))}`:'';
+  const lista=r.e.filter(x=>!C.busca||chaveNome(x.name).includes(chaveNome(C.busca))).sort((a,b)=>(a.ok-b.ok)||abc(a,b));
+  $('#cbody').innerHTML=`<div class="cres">
+    ${L.erro?`<p style="margin:0">Não consegui ler este arquivo. Escolha a pessoa na lista abaixo.</p>`:`<div class="pp" style="border:0"><span>Pagador</span><b>${esc(L.pagador||'não encontrado')}</b></div><div class="pp" style="border:0"><span>Valor</span><b>${L.valor?brl(L.valor):'não encontrado'}</b></div>`}
+    ${e?`<div style="margin-top:8px"><span class="mute">Participante</span><br><b class="v">${esc(e.name)}</b> ${q?`<span class="mute">→ ${qtxt}</span>`:`<span class="mute">→ ajuste as cotas depois</span>`}
+      ${e.ok?`<p style="margin:6px 0 0;color:var(--red);font-size:14px">⚠️ ${esc(e.name)} já estava marcado como pago (${nota(e.q,r.prods)}).</p>`:''}
+      ${C.certeza||C.lembrado?'':`<p style="margin:6px 0 0;font-size:14px" class="mute">Confira se é a pessoa certa.</p>`}
+      ${L.pagador&&(C.manual||!C.certeza)&&!C.lembrado&&chaveNome(L.pagador)!==chaveNome(e.name)?`<p style="margin:6px 0 0;font-size:13.5px" class="mute">O app vai lembrar que <b>${esc(L.pagador)}</b> é ${esc(e.name)}.</p>`:''}</div>`
+    :`<p style="margin:8px 0 0">${C.cand.length>1?'Encontrei mais de uma pessoa possível. Toque na certa:':'Não reconheci o nome. Toque na pessoa certa:'}</p>`}
+  </div>
+  ${e?`<div class="grid2"><button class="btn-main" data-act="cok">${q?(e.ok?'Atualizar ✅':'Confirmar ✅'):'Ajustar cotas'}</button><button data-act="ctroca">Outra pessoa</button></div>`:''}
+  ${e&&!C.troca?'':`<input id="cbusca" placeholder="Buscar participante" value="${esc(C.busca)}" autocomplete="off">
+  <div class="cpick">${lista.map(x=>`<button data-act="cesc" data-v="${esc(x.name)}" class="${C.cand.includes(x.name)?'on':''}"><span>${esc(x.name)}</span><span class="mute">${x.ok?'✅ pago':C.cand.includes(x.name)?'sugestão':''}</span></button>`).join('')||`<p class="mute" style="padding:10px;margin:0">Ninguém com esse nome na rodada.</p>`}</div>`}`;
+}
+function cConfirma(){const r=S.cur,L=C.lido||{},e=r.e.find(x=>x.name===C.esc);if(!e)return;
+  if(L.pagador&&(C.manual||!C.certeza)){S.alias=S.alias||{};const k=chaveNome(L.pagador);if(k&&k!==chaveNome(e.name))S.alias[k]=e.name}
+  const q=cotasDe(r,L.valor);$('#compS').hidden=true;
+  if(!q){save();open=e.id;render();toast('Ajuste as cotas com + e − e toque em Confirmar ✅');const el=document.querySelector(`[data-id="${e.id}"].ih`);if(el)el.scrollIntoView({block:'center'});C=null;return}
+  e.q=q;e.ok=true;save();render();toast(`${e.name} ✅ ${nota(e.q,r.prods)} · ${brl(valor(r,e))}`);C=null}
+
+async function compartilhado(){try{const c=await caches.open('bolao-dinheiro-share'),res=await c.match('./compartilhado');if(!res)return;await c.delete('./compartilhado');const b=await res.blob();const nome=decodeURIComponent(res.headers.get('x-nome')||'');abrirComprovante(b,nome)}catch(x){}}
+const plat=v=>{$('#stAnd').hidden=v!=='and';$('#stIos').hidden=v!=='ios';$('#ipAnd').setAttribute('aria-pressed',v==='and');$('#ipIos').setAttribute('aria-pressed',v==='ios')};
+const grow=t=>{t.style.height='auto';t.style.height=t.scrollHeight+2+'px'};
+const openSheet=()=>{$('#sheetIn').innerHTML=vSheet();$('#sheet').hidden=false};
+
+async function copy(t,ok){
+  try{await navigator.clipboard.writeText(t);toast(ok)}
+  catch(e){const c=$('#clip');c.value=t;c.select();try{document.execCommand('copy');toast(ok)}catch(x){toast('Não deu para copiar — abra a prévia e copie manualmente')}}
+}
+function confirmBtn(el){const id=el.dataset.act+(el.dataset.id||'');if(armed===id){armed=null;return true}armed=id;el.dataset.old=el.textContent;el.textContent=el.dataset.old.trim().length<=2?'Confirmar?':'Toque de novo para confirmar';el.classList.add('armed');setTimeout(()=>{if(armed===id){armed=null;el.textContent=el.dataset.old;el.classList.remove('armed')}},7000);return false}
+
+/* ---------- views ---------- */
+function vForm(){
+  const f=form;
+  return `<section class="card"><h2 style="font-size:24px">${S.cur?'Editar rodada':'Nova rodada'}</h2>
+  <p class="mute" style="margin:6px 0 10px">Escolha o(s) produto(s) com prêmio atrativo. Para criar ou apagar produtos, use a aba Cadastros.</p>
+  <div class="chips">${S.cat.map((c,i)=>`<button class="chip" data-act="fprod" data-i="${i}" aria-pressed="${f.prods.some(p=>p.n===c.n)}">${c.n}</button>`).join('')}</div>
+  ${f.prods.length?`<p class="mute" style="margin:14px 0 0">Prêmio em milhões: digite só o número (100 = R$ 100 milhões). Se for quebrado, use vírgula: 7,5.</p>`:''}
+  ${f.prods.map((p,i)=>`<div class="pbox"><div class="ptit">${esc(p.n)}</div><div class="pr"><label class="f">Sigla<input data-f="c" data-i="${i}" value="${esc(p.c)}" maxlength="8" autocapitalize="off" autocomplete="off"></label><label class="f">Prêmio em milhões (opcional)<input data-f="premio" data-i="${i}" data-mi inputmode="decimal" value="${esc(String(p.premio||'').replace('.',','))}" placeholder="ex.: 100"></label></div>${f.prods.length>1?(i===0?`<label class="f" style="margin-top:8px">Valor da cota (R$) <span style="font-weight:400">— preenche os outros produtos</span><input data-f="cota" data-money inputmode="numeric" value="${esc(moneyFmt(f.cota))}" placeholder="0,00"></label>`:`<div class="pc"><label class="f" style="margin-top:8px">Valor da cota deste produto (R$)<input data-f="pcota" data-i="${i}" data-money inputmode="numeric" value="${esc(moneyFmt(p.cotaM?p.cota:f.cota))}" placeholder="0,00" ${p.cotaM?'':'disabled'}></label><label class="chk"><input type="checkbox" data-act="pchk" data-i="${i}" ${p.cotaM?'checked':''}> Editar valor da cota</label></div>`):''}</div>`).join('')}
+  <div class="grid2" style="margin-top:12px">${f.prods.length>1?'':`<label class="f">Valor da cota (R$)<input data-f="cota" data-money inputmode="numeric" value="${esc(moneyFmt(f.cota))}" placeholder="0,00"></label>`}<label class="f">Encerra às<input data-f="hora" type="time" value="${f.hora}"></label></div>
+  <label class="f" style="margin-top:10px">Dia do encerramento<input data-f="prazo" type="date" value="${f.prazo}"></label>
+  <div class="row" style="margin-top:14px"><button class="btn-main" data-act="fsave">${S.cur?'Salvar alterações':'Abrir rodada com a lista fixa'}</button>${S.cur?'<button data-act="fcancel" style="width:100%">Cancelar</button>':''}</div>
+  </section>`;
+}
+
+function vRodada(){
+  if(form)return vForm();
+  const r=S.cur;
+  if(!r){form={prods:S.cat.length?[{n:S.cat[0].n,s:S.cat[0].s,c:S.cat[0].c,premio:''}]:[],cota:15,prazo:today(),hora:'12:00'};return vForm()}
+  const t=tot(r),pagos=r.e.filter(e=>e.ok).length,arr=arrec(r);
+  const pct=r.e.length?Math.round(pagos/r.e.length*100):0;
+  return `<section class="card hero">
+   <div class="row" style="justify-content:space-between"><h2 style="font-size:24px">${esc(r.prods.map(p=>p.s).join(' & '))}</h2><span class="cd" id="cd">${cd(r)}</span></div>
+   <p class="mute" style="margin:4px 0 0">Encerra dia ${dm(r.prazo)} às ${hh(r.hora)}</p>
+   <div class="score" style="margin-top:14px"><div><div class="mute">Arrecadado</div><div class="big">${brl(arr)}</div></div>
+   <div>${r.prods.map((p,i)=>`<div class="pp"><span>${esc(p.s)}${difere(r)?` <span class="mute">· ${brl(cotaOf(r,i))}</span>`:''}</span><b>${t[i]} cota${t[i]===1?'':'s'}</b></div>`).join('')}</div></div>
+   <div class="bar"><i style="width:${pct}%"></i></div>
+   <p class="mute" style="margin:6px 0 0">${pagos} de ${r.e.length} já pagaram · ${difere(r)?'cotas diferentes por produto':'cota '+brl(cotaOf(r,0))}</p>
+   <div class="row" style="margin-top:12px"><button data-act="edit">Editar rodada</button><button class="btn-volt" data-act="close">Encerrar rodada</button></div>
+  </section>
+  <section class="card"><h3 style="font-size:18px">Quem não pagou aparece como</h3>
+   <div class="seg" style="margin-top:10px">${[['sem','Nome sem ✅'],['x','❌❌❌❌'],['ocultar','Some da lista']].map(([v,l])=>`<button data-act="modo" data-v="${v}" aria-pressed="${r.modo===v}">${l}</button>`).join('')}</div>
+   <p class="mute" style="margin:8px 0 0">Na abertura use "Nome sem ✅"; no fechamento, troque para ❌ ou "Some da lista" (renumera sozinho).</p>
+  </section>
+  <div class="row" style="margin-top:14px;flex-wrap:nowrap"><input id="busca" placeholder="Buscar ou adicionar participante" value="${esc(q)}" autocomplete="off"><button class="lerbtn" data-act="lercomp" aria-label="Ler comprovante">📄 Ler<br>comprovante</button></div>
+  <div id="lista"></div>`;
+}
+
+function vLista(){
+  const r=S.cur,ql=q.trim().toLowerCase();
+  const rows=r.e.map((e,i)=>({e,i})).filter(x=>!ql||x.e.name.toLowerCase().includes(ql));
+  const exact=r.e.some(e=>e.name.toLowerCase()===ql);
+  let h=ql&&!exact?`<button class="btn-main" style="margin-top:10px" data-act="add">+ Adicionar "${esc(q.trim())}" à rodada e à lista fixa</button>`:'';
+  h+=`<div class="list">${rows.map(({e,i})=>`<div class="it"><button class="ih" data-act="open" data-id="${e.id}" aria-expanded="${open===e.id}">
+   <span class="num">${p2(i+1)}</span><span><span class="nm">${esc(e.name)}</span><br><span class="nt">${nota(e.q,r.prods)} · ${brl(valor(r,e))}</span></span>
+   ${e.ok?`<span class="st ok qu" data-act="qunpay" data-id="${e.id}" role="button" aria-label="Desmarcar ${esc(e.name)}">✅ Pago</span>`:`<span class="st pd qp" data-act="qpay" data-id="${e.id}" role="button" aria-label="Marcar ${esc(e.name)} como pago">Marcar pago</span>`}</button>${open===e.id?vEd(e):''}</div>`).join('')||'<p class="mute" style="padding:14px;margin:0">Ninguém com esse nome.</p>'}</div>`;
+  return h;
+}
+function vEd(e){
+  const r=S.cur;
+  return `<div class="ed">${r.prods.map((p,i)=>`<div class="stp"><span><b>${esc(p.s)}</b> <span class="mute">(${esc(p.c)})</span></span><span class="ctl"><button data-act="dec" data-id="${e.id}" data-i="${i}" aria-label="Menos ${esc(p.s)}">−</button><span>${e.q[i]}</span><button data-act="inc" data-id="${e.id}" data-i="${i}" aria-label="Mais ${esc(p.s)}">+</button></span></div>`).join('')}
+   <div class="pp" style="margin:10px 0;border:0;align-items:baseline"><span><b>${nota(e.q,r.prods)}</b> <span class="mute">· confira com o Pix</span></span><b style="font-family:Outfit,sans-serif;font-size:22px">${brl(valor(r,e))}</b></div>
+   <div class="grid2">${e.ok?`<button data-act="unpay" data-id="${e.id}">Desmarcar ✅</button>`:`<button class="btn-main" data-act="pay" data-id="${e.id}">Confirmar ✅</button>`}<button class="btn-danger" data-act="rm" data-id="${e.id}">Tirar da rodada</button></div></div>`;
+}
+
+function vBase(){
+  const ed=pform.id;
+  const seg=`<div class="seg sub" role="tablist">${[['part','Participantes'],['prod','Produtos'],['txt','Texto']].map(([v,l])=>`<button data-act="sub" data-v="${v}" aria-pressed="${sub===v}">${l}</button>`).join('')}</div>`;
+  if(sub==='prod')return seg+`<section class="card"><h2 style="font-size:24px">Produtos</h2><p class="mute" style="margin:6px 0 10px">Aparecem para escolher ao abrir a rodada. "Nome na mensagem" é como sai no WhatsApp (ex.: Mega); a sigla monta o M/M, 2M/2L etc.</p>
+   <h3 style="font-size:17px;margin-top:4px">${ed?'Editar produto':'Novo produto'}</h3>
+   <div class="pf"><label class="f">Nome<input data-pf="n" value="${esc(pform.n)}" placeholder="ex.: Mega da Virada"></label><label class="f">Nome na mensagem<input data-pf="s" value="${esc(pform.s)}" placeholder="ex.: Mega da Virada"></label><label class="f">Sigla<input data-pf="c" value="${esc(pform.c)}" maxlength="8" autocapitalize="off" autocomplete="off" placeholder="MV"></label></div>
+   <div class="${ed?'grid2':''}" style="margin-top:10px"><button class="btn-main" data-act="psave">${ed?'Salvar produto':'Adicionar produto'}</button>${ed?'<button data-act="pcancel">Cancelar</button>':''}</div>
+   <h3 style="font-size:17px;margin-top:18px">Cadastrados (${S.cat.length})</h3>
+   <div class="plist">${S.cat.map(c=>`<div class="prow${ed===c.id?' on':''}"><span><b>${esc(c.n)}</b><br><span class="nt">Mensagem: ${esc(c.s)} · Sigla ${esc(c.c)}</span></span><span class="row" style="gap:4px;flex-wrap:nowrap"><button data-act="pedit" data-id="${c.id}" aria-label="Editar ${esc(c.n)}">✎</button><button class="btn-danger" data-act="pdel" data-id="${c.id}" aria-label="Apagar ${esc(c.n)}">✕</button></span></div>`).join('')||'<p class="mute">Nenhum produto cadastrado.</p>'}</div>
+</section>`;
+  if(sub==='txt')return seg+`<section class="card"><h2 style="font-size:24px">Texto padrão do aviso</h2><p class="mute" style="margin:6px 0 10px">Usado em toda rodada nova. As palavras entre chaves são trocadas sozinhas: <b>{produtos}</b> (ex.: Mega & Milionária), <b>{acumulada}</b> (está/estão acumulada/s), <b>{premios}</b> (linhas de prêmio, se preenchidas), <b>{cota}</b> (valor único, ou cada valor com o produto entre parênteses quando forem diferentes), <b>{dia}</b> e <b>{hora}</b>. A lista de participantes entra sempre no final.</p>
+   <p class="mute" style="margin:0 0 8px">🔒 As palavras destacadas são protegidas: se tentar apagar, o app não deixa. Escreva à vontade em volta delas.</p>
+   <div class="tw"><div class="hl" id="tplHl" aria-hidden="true">${hlTpl(S.tpl||DEF_TPL)}</div><textarea id="tplTxt" spellcheck="false">${esc(S.tpl||DEF_TPL)}</textarea></div>
+   <h3 style="font-size:17px;margin-top:14px">Como fica</h3><pre class="msg" id="tplPrev">${esc(tplPreview(S.tpl||DEF_TPL))}</pre>
+   <div class="grid2" style="margin-top:10px"><button class="btn-main" data-act="tsave">Salvar texto padrão</button><button data-act="treset">Restaurar original</button></div></section>
+   <section class="card" style="margin-top:22px"><h2 style="font-size:22px">Total no fim da lista</h2><p class="mute" style="margin:6px 0 10px">Acrescenta no fim da lista copiada uma linha com as cotas pagas e o valor, por exemplo: <b>26 cotas · R$ 390,00 (26 × R$ 15)</b>. Conta só quem está com ✅.</p>
+   <button data-act="totTog" aria-pressed="${S.totLinha!==false}" style="width:100%">${S.totLinha!==false?'✅ Ligado — toque para desligar':'Desligado — toque para ligar'}</button></section>`;
+  return seg+`<section class="card"><h2 style="font-size:24px">Lista fixa</h2><p class="mute" style="margin:6px 0 10px">Em ordem alfabética. Toda rodada nova começa com esses nomes, cada um com 1 cota.</p>
+   <p class="mute" style="margin:0 0 8px">${S.base.length} participantes · digitar no campo também filtra a lista</p><div class="grid2"><input id="novo" placeholder="Nome" autocomplete="off"><button class="btn-main" data-act="badd">Adicionar</button></div></section>
+   <div class="list">${S.base.map((b,i)=>`<div class="it brow"><span class="num">${p2(i+1)}</span><span class="nm">${esc(b.name)}</span>
+   <span class="row" style="gap:4px;flex-wrap:nowrap"><button class="btn-danger" data-act="brm" data-id="${b.id}" aria-label="Remover ${esc(b.name)}">✕</button></span>
+</div>`).join('')}</div>
+   ${Object.keys(S.alias||{}).length?`<section class="card" style="margin-top:22px"><h2 style="font-size:22px">Nomes de Pix lembrados</h2><p class="mute" style="margin:6px 0 10px">Quando o nome no comprovante é diferente do nome na lista, o app guarda aqui e reconhece nas próximas vezes.</p>
+   <div class="plist">${Object.entries(S.alias).map(([k,v])=>`<div class="prow"><span><b>${esc(k.toUpperCase())}</b><br><span class="nt">é ${esc(v)}</span></span><button class="btn-danger" data-act="adel" data-v="${esc(k)}" aria-label="Esquecer">✕</button></div>`).join('')}</div></section>`:''}`;
+}
+
+function vHist(){
+  if(!S.hist.length)return `<section class="card"><h2 style="font-size:24px">Histórico</h2><p class="mute">Ao encerrar uma rodada ela vem para cá, e o balanço do mês é montado sozinho.</p></section>`;
+  const meses={};S.hist.forEach(h=>(meses[h.prazo.slice(0,7)]??=[]).push(h));
+  const ks=Object.keys(meses).sort().reverse();
+  if(!ks.includes(hm))hm=ks[0];
+  const ix=ks.indexOf(hm),anos=[...new Set(ks.map(k=>k.slice(0,4)))];
+  const cap=s=>s.replace(/^./,c=>c.toUpperCase());
+  const nav=`<section class="card mnav"><label class="f" for="hmSel">Escolha o mês</label><div class="mrow">
+    <button data-act="hmv" data-v="${ks[ix+1]||''}" ${ks[ix+1]?'':'disabled'} aria-label="Mês anterior">‹</button>
+    <select id="hmSel">${anos.map(a=>`<optgroup label="${a}">${ks.filter(k=>k.startsWith(a)).map(k=>`<option value="${k}" ${k===hm?'selected':''}>${cap(mes(k))}</option>`).join('')}</optgroup>`).join('')}</select>
+    <button data-act="hmv" data-v="${ks[ix-1]||''}" ${ks[ix-1]?'':'disabled'} aria-label="Próximo mês">›</button></div>
+    <p class="mute" style="margin:6px 0 0">${ks.length} ${ks.length>1?'meses':'mês'} com rodadas registradas</p></section>`;
+  return nav+[hm].map(k=>{
+    const hs=meses[k],jogos=hs.reduce((a,h)=>a+h.prods.length,0),um=hs.reduce((a,h)=>a+umCada(h),0);
+    const pes={};hs.forEach(h=>h.e.forEach(e=>{pes[e.name]=(pes[e.name]||0)+valor(h,e)}));
+    const total=Object.values(pes).reduce((a,b)=>a+b,0),np=Object.keys(pes).length;
+    return `<section class="card"><h2 style="font-size:24px">${mes(k).replace(/^./,c=>c.toUpperCase())}</h2>
+     <div class="mute" style="margin-top:12px">Total arrecadado no mês</div><div class="big">${brl(total)}</div>
+     <div style="margin-top:12px"><div class="pp"><span>Rodadas realizadas</span><b>${hs.length}</b></div><div class="pp"><span>Produtos jogados</span><b>${jogos}</b></div><div class="pp"><span>Participantes diferentes</span><b>${np}</b></div></div>
+     <div class="tip"><span>Quem entrou em <b>todas as rodadas do mês com 1 cota</b> em cada produto gastou</span><b class="tipv">${brl(um)}</b></div>
+     <button class="btn-main" style="margin-top:12px" data-act="cbal" data-v="${k}">Copiar balanço do mês</button>
+     <details class="gp"><summary><span>👥 Gasto por participante (${np})</span><svg class="chev" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><table><tbody>${Object.entries(pes).sort((a,b)=>b[1]-a[1]).map(([n,v])=>`<tr><td>${esc(n)}</td><td class="n">${brl(v)}</td></tr>`).join('')}</tbody></table></details>
+     <h3 style="font-size:18px;margin-top:16px">Rodadas</h3><div class="hrs">${hs.map(h=>`<div class="hr pbox"><span>${dm(h.prazo)} · ${esc(h.prods.map(p=>p.s).join(' & '))}</span><b style="white-space:nowrap">${brl(arrec(h))}</b><span class="a"><button data-act="hcopy" data-id="${h.id}">Copiar</button><button data-act="hopen" data-id="${h.id}">Reabrir</button><button class="btn-danger" data-act="hdel" data-id="${h.id}">Excluir</button></span></div>`).join('')}</div></section>`;
+  }).join('');
+}
+
+function vBackup(){
+  return `<section class="card"><h2 style="font-size:24px">Backup</h2>
+   <p class="mute" style="margin:6px 0 0">${stored?'Os dados ficam salvos só neste aparelho e navegador.':'⚠️ Este navegador não está deixando salvar — os dados somem ao fechar.'} Se limpar o navegador ou trocar de celular, perde tudo — copie o backup de vez em quando (ex.: mande para você mesmo no WhatsApp).</p>
+   <button class="btn-main" style="margin-top:12px" data-act="bkcopy">Copiar backup</button>
+   <label class="f" style="margin-top:16px">Restaurar: cole o backup aqui<textarea id="bkin" rows="4"></textarea></label>
+   <button style="margin-top:10px;width:100%" data-act="bkload">Restaurar backup</button></section>`;
+}
+
+function render(){
+  document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===tab));
+  $('#app').innerHTML=tab==='rodada'?vRodada():tab==='base'?vBase():tab==='hist'?vHist():vBackup();
+  $('#dock').hidden=!(tab==='rodada'&&S.cur&&!form);
+  part();
+  const tt=$('#tplTxt');if(tt)grow(tt);
+}
+function part(){
+  if(tab!=='rodada'||!S.cur||form)return;
+  $('#lista').innerHTML=vLista();
+}
+const ent=id=>S.cur.e.find(e=>e.id===id);
+const usual=n=>(S.base.find(b=>b.name===n)||{}).usual||1;
+
+document.addEventListener('input',ev=>{
+  const t=ev.target;
+  if(t.id==='hmSel'){hm=t.value;render();return}
+  if(t.id==='cbusca'&&C){C.busca=t.value;const pos=t.selectionStart;vComp();const nb=$('#cbusca');if(nb){nb.focus();try{nb.setSelectionRange(pos,pos)}catch(x){}}return}
+  if(t.id==='busca'){q=t.value;part();return}
+  if(t.id==='novo'){const v=t.value.trim().toLowerCase();document.querySelectorAll('.brow').forEach(r=>r.hidden=!!v&&!r.querySelector('.nm').textContent.toLowerCase().includes(v));return}
+  if(t.id==='tplTxt'){
+    const v=t.value,last=tplLast??(S.tpl||DEF_TPL);
+    if(TOK.some(k=>cnt(v,k)<cnt(last,k))){let pos=t.selectionStart;t.value=last;const re=/\{(produtos|acumulada|premios|cota|dia|hora)\}/g;let m;while(m=re.exec(last)){if(pos>m.index&&pos<m.index+m[0].length){pos=m.index+m[0].length;break}}try{t.setSelectionRange(pos,pos)}catch(x){}toast('🔒 Essa palavra-chave não pode ser apagada')}
+    else tplLast=v;
+    $('#tplHl').innerHTML=hlTpl(t.value);$('#tplPrev').textContent=tplPreview(t.value);grow(t);return}
+  if(t.dataset.pf){pform[t.dataset.pf]=t.value;return}
+  if(t.hasAttribute('data-mi')){let v=t.value.replace(/\./g,',').replace(/[^\d,]/g,'');const k=v.indexOf(',');if(k>=0)v=v.slice(0,k+1)+v.slice(k+1).replace(/,/g,'').slice(0,2);v=v.replace(/^0+(?=\d)/,'');if(v.startsWith(','))v='0'+v;t.value=v}
+  if(t.hasAttribute('data-money')){const d=t.value.replace(/\D/g,'').replace(/^0+/,'');t.value=d?(+d/100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):'';try{t.setSelectionRange(t.value.length,t.value.length)}catch(x){}}
+  if(t.dataset.f&&form){const f=t.dataset.f;if(f==='c'||f==='premio')form.prods[+t.dataset.i][f]=t.value;
+    else if(f==='pcota'){const pp=form.prods[+t.dataset.i];pp.cota=toNum(t.value);pp.cotaM=true}
+    else{form[f]=f==='cota'?toNum(t.value):t.value;if(f==='cota')form.prods.forEach((pp,i)=>{if(!pp.cotaM){pp.cota=form.cota;const x=document.querySelector(`[data-f=pcota][data-i="${i}"]`);if(x)x.value=moneyFmt(form.cota)}})}}
+});
+document.addEventListener('change',ev=>{if(ev.target.id==='compFile'&&ev.target.files[0]){const f=ev.target.files[0];abrirComprovante(f,f.name)}});
+document.addEventListener('focusout',ev=>{
+  const t=ev.target;if(!form||!t.dataset||!t.dataset.f)return;
+  if(t.dataset.f==='pcota'){const pp=form.prods[+t.dataset.i];if(!toNum(t.value)){pp.cota=form.cota;pp.cotaM=false;toast('Valor vazio ou zero — voltou para o valor do primeiro produto');render()}}
+  if(t.dataset.f==='cota'){if(!toNum(t.value)){form.cota=form.cotaOk||6;t.value=moneyFmt(form.cota);form.prods.forEach((pp,i)=>{if(!pp.cotaM){pp.cota=form.cota;const x=document.querySelector(`[data-f=pcota][data-i="${i}"]`);if(x)x.value=moneyFmt(form.cota)}});toast('O valor da cota precisa ser maior que zero')}else form.cotaOk=form.cota}
+});
+document.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&ev.target.id==='busca'&&q.trim()){const m=S.cur.e.find(e=>e.name.toLowerCase().includes(q.trim().toLowerCase()));if(m){open=m.id;part()}}});
+
+document.addEventListener('click',ev=>{
+  const el=ev.target.closest('[data-act]');if(!el)return;
+  if(el.id==='sheet'&&ev.target!==el)return;
+  const a=el.dataset.act,id=el.dataset.id,i=+el.dataset.i,r=S.cur;
+  switch(a){
+  case 'modoTema':{const m=document.documentElement.dataset.mode==='dark'?'light':'dark';tema(m);try{localStorage.setItem(TK,m)}catch(x){}return}
+  case 'hmv':if(!el.dataset.v)return;hm=el.dataset.v;break;
+  case 'sub':sub=el.dataset.v;tplLast=null;pform={n:'',s:'',c:'',id:null};break;
+  case 'tab':$('#sheet').hidden=true;editHead=false;tab=el.dataset.v;q='';open=null;break;
+  case 'pchk':{const pp=form.prods[i];if(el.checked){pp.cotaM=true;pp.cota=toNum(pp.cota)||form.cota;render();const x=document.querySelector(`[data-f=pcota][data-i="${i}"]`);if(x){x.focus();try{x.setSelectionRange(x.value.length,x.value.length)}catch(e){}}}else{pp.cotaM=false;pp.cota=form.cota;render()}return}
+  case 'fprod':{const c=S.cat[i],k=form.prods.findIndex(p=>p.n===c.n);if(k>=0){if(form.prods.length>1)form.prods.splice(k,1)}else form.prods.push({n:c.n,s:c.s,c:c.c,premio:'',cota:form.cota});break}
+  case 'fsave':{
+    if(!form.prods.length){toast('Escolha pelo menos um produto');return}
+    if(!form.cota||!form.prazo||!form.hora){toast('Preencha produto, cota, dia e hora');return}
+    if(!(form.cota>0)){toast('O valor da cota precisa ser maior que zero');return}
+    form.prods.forEach((p,i)=>{if(i===0||!p.cotaM||!toNum(p.cota))p.cota=form.cota;p.cota=toNum(p.cota);if(form.prods.length===1)p.cota=form.cota});
+    if(r){const old=r.prods;r.e.forEach(e=>{e.q=form.prods.map(p=>{const j=old.findIndex(o=>o.n===p.n);return j>=0?e.q[j]:(e.ok?0:1)})});Object.assign(r,{prods:form.prods,cota:form.cota,prazo:form.prazo,hora:form.hora})}
+    else S.cur={id:uid(),prods:form.prods,cota:form.cota,prazo:form.prazo,hora:form.hora,modo:'sem',out:[],e:S.base.map(b=>({id:uid(),name:b.name,q:form.prods.map(()=>1),ok:false}))};
+    form=null;save();toast('Rodada pronta');break}
+  case 'fcancel':form=null;break;
+  case 'edit':form={prods:r.prods.map((p,i)=>({...p,cota:cotaOf(r,i),cotaM:i>0&&cotaOf(r,i)!==cotaOf(r,0)})),cota:cotaOf(r,0),prazo:r.prazo,hora:r.hora};break;
+  case 'close':{if(!confirmBtn(el))return;const pagos=r.e.filter(e=>e.ok);S.hist.push({...r,e:pagos.map(e=>({...e}))});S.cur=null;open=null;save();toast('Rodada encerrada e salva no histórico');break}
+  case 'modo':r.modo=el.dataset.v;save();break;
+  case 'open':open=open===id?null:id;part();return;
+  case 'inc':case 'dec':{const e=ent(id);e.q[i]=Math.max(0,e.q[i]+(a==='inc'?1:-1));save();part();return}
+  case 'adel':if(!confirmBtn(el))return;delete S.alias[el.dataset.v];save();break;
+  case 'lercomp':$('#compFile').value='';$('#compFile').click();return;
+  case 'cshut':if(el.id==='compS'&&ev.target!==el)return;$('#compS').hidden=true;C=null;return;
+  case 'cesc':C.esc=el.dataset.v;C.troca=false;C.manual=true;C.lembrado=false;vComp();return;
+  case 'ctroca':C.troca=true;vComp();setTimeout(()=>{const b=$('#cbusca');if(b)b.focus()},50);return;
+  case 'cok':cConfirma();return;
+  case 'qunpay':{const e=ent(id);e.ok=false;if(!e.q.some(Boolean))e.q=r.prods.map(()=>1);save();part();toast(`${e.name} voltou para pendente`);return}
+  case 'qpay':{const e=ent(id);if(!e.q.some(Boolean))e.q=r.prods.map(()=>1);e.ok=true;if(open===id)open=null;save();part();toast(`${e.name} ✅ ${nota(e.q,r.prods)} · ${brl(valor(r,e))}`);return}
+  case 'pay':{const e=ent(id);if(!e.q.some(Boolean)){toast('Coloque pelo menos 1 cota');return}e.ok=true;open=null;q='';save();toast(`${e.name} ✅`);render();return}
+  case 'unpay':ent(id).ok=false;save();part();return;
+  case 'rm':{if(!confirmBtn(el))return;const x=ent(id);r.out=r.out||[];if(x&&!r.out.includes(low(x.name)))r.out.push(low(x.name));r.e=r.e.filter(e=>e.id!==id);open=null;save();part();return}
+  case 'add':{const n=q.trim();if(r.out)r.out=r.out.filter(x=>x!==low(n));const e={id:uid(),name:n,q:r.prods.map(()=>1),ok:false};r.e.push(e);if(!S.base.some(b=>b.name.toLowerCase()===n.toLowerCase()))S.base.push({id:uid(),name:n,usual:1});ordena();open=e.id;save();part();return}
+  case 'tour':tTab=tab;tourGo(0);return;
+  case 'tnext':tourGo(tI+1);return;
+  case 'tprev':tourGo(tI-1);return;
+  case 'tskip':tourEnd();return;
+  case 'inst':{if(instEv){instEv.prompt();instEv.userChoice.then(c=>{if(c.outcome==='accepted'){toast('App instalado ✅');$('[data-act=inst]').hidden=true}instEv=null}).catch(()=>{});return}
+    const ios=/iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);plat(ios?'ios':'and');$('#instS').hidden=false;return}
+  case 'iplat':plat(el.dataset.v);return;
+  case 'ishut':if(el.id==='instS'&&ev.target!==el)return;$('#instS').hidden=true;return;
+  case 'prev':editHead=false;openSheet();return;
+  case 'shut':$('#sheet').hidden=true;editHead=false;return;
+  case 'hedit':editHead=true;openSheet();return;
+  case 'hcancel':editHead=false;openSheet();return;
+  case 'hsave':{const t=$('#headTxt').value.trim();r.head=t||null;editHead=false;save();openSheet();toast('Texto salvo para esta rodada');return}
+  case 'hreset':r.head=null;editHead=false;save();openSheet();toast('Texto padrão restaurado');return;
+  case 'tsave':{const t=$('#tplTxt').value.trim();tplLast=null;S.tpl=t&&t!==DEF_TPL?t:null;save();toast('Texto padrão salvo');break}
+  case 'treset':if(!confirmBtn(el))return;S.tpl=null;tplLast=null;save();toast('Texto original restaurado');break;
+  case 'copy':copy(msg(r),'Mensagem copiada — é só colar no grupo');return;
+  case 'copyList':copy(msg(r,true),'Lista copiada');return;
+  case 'badd':{const n=$('#novo').value.trim();if(!n)return;if(S.base.some(b=>b.name.toLowerCase()===n.toLowerCase())){toast('Já está na lista');return}S.base.push({id:uid(),name:n,usual:1});S.seeded=false;if(S.cur&&S.cur.out)S.cur.out=S.cur.out.filter(x=>x!==low(n));const ent2=sync();ordena();save();$('#novo')&&($('#novo').value='');toast(ent2?n+' adicionado — já entrou na rodada aberta':n+' adicionado');break}
+  case 'pedit':{const c=S.cat.find(c=>c.id===id);pform={n:c.n,s:c.s,c:c.c,id};render();window.scrollTo({top:0,behavior:'smooth'});return}
+  case 'pcancel':pform={n:'',s:'',c:'',id:null};break;
+  case 'pdel':{if(!confirmBtn(el))return;S.cat=S.cat.filter(c=>c.id!==id);if(pform.id===id)pform={n:'',s:'',c:'',id:null};save();toast('Produto apagado');break}
+  case 'psave':{const n=pform.n.trim(),s=(pform.s.trim()||n.replace(/^\+/,'')),c=pform.c.trim();if(!n||!c){toast('Preencha nome e sigla');return}
+    if(S.cat.some(x=>x.n.toLowerCase()===n.toLowerCase()&&x.id!==pform.id)){toast('Já existe um produto com esse nome');return}
+    if(pform.id)Object.assign(S.cat.find(x=>x.id===pform.id),{n,s,c});else S.cat.push({id:uid(),n,s,c});pform={n:'',s:'',c:'',id:null};save();toast('Produto salvo');break}
+  case 'brm':{if(!confirmBtn(el))return;const b=S.base.find(b=>b.id===id);S.base=S.base.filter(b=>b.id!==id);let pg=null;if(b&&S.cur){pg=S.cur.e.find(e=>e.ok&&low(e.name)===low(b.name));S.cur.e=S.cur.e.filter(e=>low(e.name)!==low(b.name))}save();if(pg)toast(`${b.name} tinha pago ${brl(valor(S.cur,pg))} nesta rodada — lembre de devolver`);break}
+  case 'cbal':{const k=el.dataset.v,hs=S.hist.filter(h=>h.prazo.startsWith(k)),jogos=hs.reduce((a,h)=>a+h.prods.length,0),um=hs.reduce((a,h)=>a+umCada(h),0);
+    const hr=new Date().getHours(),sau=hr<12?'Bom dia':hr<18?'Boa tarde':'Boa noite';
+    copy(`${sau}, turma!\n\nFiz um balanço para que todos tenham uma noção de quanto, em média, uma pessoa gasta com os jogos.\n\nEm ${mes(k)} tivemos ${hs.length} rodada${hs.length>1?'s':''}, somando ${jogos} produto${jogos>1?'s':''} jogado${jogos>1?'s':''}. Quem participou de todos com 1 cota em cada produto gastou ${brl(um)}.\n\nEstou passando essas informações apenas para esclarecer as dúvidas de algumas pessoas e dar uma noção dos valores gastos por mês. 👍`,'Balanço copiado');return}
+  case 'hcopy':{const h=S.hist.find(h=>h.id===id);copy(msg({...h,modo:'sem'},true),'Lista da rodada copiada');return}
+  case 'hopen':{if(S.cur){toast('Encerre a rodada atual antes');return}const k=S.hist.findIndex(h=>h.id===id);S.cur=S.hist.splice(k,1)[0];tab='rodada';save();break}
+  case 'hdel':if(!confirmBtn(el))return;S.hist=S.hist.filter(h=>h.id!==id);save();break;
+  case 'totTog':S.totLinha=S.totLinha===false;save();render();toast(S.totLinha?'Total ligado':'Total desligado');return;
+  case 'bkcopy':copy(JSON.stringify(S),'Backup copiado');return;
+  case 'bkload':{if(!confirmBtn(el))return;try{const d=JSON.parse($('#bkin').value);if(!Array.isArray(d.base)||!Array.isArray(d.hist))throw 0;S=d;if(!S.cat)S.cat=CAT0.map(c=>({id:uid(),...c}));ordena();sync();ordena();save();toast('Backup restaurado')}catch(x){toast('Backup inválido')}break}
+  }
+  render();
+});
+{let m='light';try{m=localStorage.getItem(TK)||'light'}catch(x){}tema(m)}
+$('#ver').textContent='v.'+VERSAO_APP.slice(1);
+render();
+if(/[?&]share=1/.test(location.search)){try{history.replaceState(null,'',location.pathname)}catch(x){}compartilhado()}
+{let seen=null;try{seen=localStorage.getItem('bolao-dinheiro-tour')}catch(x){}if(!seen)setTimeout(()=>{tTab=tab;tourGo(0)},700)}
+setInterval(()=>{const el=$('#cd');if(el&&S.cur)el.textContent=cd(S.cur)},30000);
+}
+</script>
+</body>
+</html>
