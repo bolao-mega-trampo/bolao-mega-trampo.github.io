@@ -1,6 +1,6 @@
 // Bolão Mega Sena (Bolão 💰) — service worker
 // Ao publicar uma versão nova, troque o número abaixo (v1 → v2 ...).
-const VERSAO = 'bolao-dinheiro-v1';
+const VERSAO = 'bolao-dinheiro-v2';
 const ARQUIVOS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './favicon-32.png'];
 
 self.addEventListener('install', e => {
@@ -31,8 +31,10 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   // Página: tenta a internet primeiro (pega atualizações), sem internet usa a cópia salva
   if (req.mode === 'navigate') {
-    e.respondWith(fetch(req).then(r => { const c = r.clone(); caches.open(VERSAO).then(x => x.put('./index.html', c)); return r; })
-      .catch(() => caches.match('./index.html')));
+    // Só a página principal é guardada como index.html (a tela do PIX tem cópia própria)
+    const principal = /\/(index\.html)?$/.test(new URL(req.url).pathname);
+    e.respondWith(fetch(req).then(r => { const c = r.clone(); caches.open(VERSAO).then(x => x.put(principal ? './index.html' : req, c)); return r; })
+      .catch(() => principal ? caches.match('./index.html') : caches.match(req)));
     return;
   }
   // Demais arquivos (ícones, fontes): usa a cópia salva e atualiza em segundo plano

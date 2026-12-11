@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Chave PIX · Bolão Mega Sena</title>
+<meta name="theme-color" content="#2a2f3a">
+<meta name="robots" content="noindex">
+<link rel="icon" href="favicon-32.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px 16px;background:radial-gradient(120% 90% at 85% 0%,#6b7488 0%,#2a2f3a 45%,#121419 100%);color:#16181d;font:16px/1.5 Inter,system-ui,sans-serif}
+.card{width:100%;max-width:420px;background:#fff;border-radius:24px;padding:24px 20px 22px;box-shadow:0 18px 50px #0006;text-align:center}
+.logo{width:64px;height:64px;border-radius:16px;display:block;margin:-56px auto 10px;box-shadow:0 8px 22px #0005}
+h1{font:700 22px/1.2 Outfit,system-ui,sans-serif;margin:0 0 4px}
+.mute{color:#646a78;font-size:14px;margin:0}
+.chave{margin:18px 0 6px;padding:14px 12px;border-radius:14px;background:#fff1dc;border:1px dashed #e09a10;font:600 19px/1.35 ui-monospace,Menlo,Consolas,monospace;word-break:break-all;color:#2a1a00;user-select:all}
+.info{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:10px 0 18px}
+.pill{background:#f4f5f7;border:1px solid #e4e6ea;border-radius:99px;padding:4px 12px;font-size:14px}
+button{width:100%;min-height:54px;border:0;border-radius:14px;font:700 18px Inter,system-ui,sans-serif;color:#fff;background:linear-gradient(135deg,#e8901a,#c46a00);box-shadow:0 8px 20px #c46a0055;cursor:pointer}
+button.ok{background:linear-gradient(135deg,#17b585,#0b9b74);box-shadow:0 8px 20px #0b9b7455}
+.passo{margin:16px 0 0;font-size:14px;color:#646a78}
+.erro{color:#d93649}
+</style>
+</head>
+<body>
+<main class="card">
+  <img class="logo" src="icon-192.png" alt="">
+  <h1>Chave PIX do bolão</h1>
+  <p class="mute" id="sub">Bolão Mega Sena 💰</p>
+  <div class="chave" id="chave">—</div>
+  <div class="info" id="info"></div>
+  <button id="btn" type="button">Copiar chave</button>
+  <p class="passo" id="passo">Depois de copiar, abra o app do seu banco → <b>Pix</b> → <b>Pagar com chave</b> e cole. Em seguida mande o comprovante no grupo.</p>
+</main>
+<script>
+(function(){
+  var p=new URLSearchParams(location.hash.slice(1)),k=(p.get('c')||'').trim(),n=(p.get('n')||'').trim(),v=parseFloat(p.get('v')||'');
+  var $=function(i){return document.getElementById(i)},btn=$('btn');
+  if(!k){$('chave').textContent='Link sem chave PIX';$('chave').className='chave erro';btn.hidden=true;$('passo').textContent='Peça a chave para quem organiza o bolão.';return}
+  $('chave').textContent=k;
+  var info=$('info');
+  function pill(t){var s=document.createElement('span');s.className='pill';s.textContent=t;info.appendChild(s)}
+  if(n)pill('Recebedor: '+n);
+  if(v>0)pill('Cota: '+v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}));
+  function feito(){btn.textContent='Chave copiada ✅';btn.className='ok';setTimeout(function(){btn.textContent='Copiar de novo';btn.className=''},4000)}
+  function reserva(){var t=document.createElement('textarea');t.value=k;t.setAttribute('readonly','');t.style.position='fixed';t.style.left='-9999px';document.body.appendChild(t);t.select();var ok=false;try{ok=document.execCommand('copy')}catch(e){}document.body.removeChild(t);return ok}
+  function copiar(){if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(k).then(feito,function(){if(reserva())feito();else falhou()})}else if(reserva())feito();else falhou()}
+  function falhou(){btn.textContent='Segure a chave acima para copiar';var r=document.createRange();r.selectNodeContents($('chave'));var s=getSelection();s.removeAllRanges();s.addRange(r)}
+  btn.addEventListener('click',copiar);
+  $('chave').addEventListener('click',copiar);
+})();
+</script>
+</body>
+</html>
