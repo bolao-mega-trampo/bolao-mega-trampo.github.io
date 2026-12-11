@@ -303,7 +303,7 @@ function premio(v){
 }
 const DEF_TPL='🍀 *Bolão {produtos}* 🍀\n💰 Prêmio estimado: *{premio}*\n📅 Sorteio: {semana} ({dia}), às 21h\n\n🚨 Arrecadação aberta! Cota: *{cota}*\n🎯 Estratégia: apostas com mais números, para aumentar as chances do grupo.\n⏰ Encerramento das cotas: {semana} ({dia}), às {hora}.\n\n💸 *Chave PIX:* {pix}\n\n✅ *Como participar:* envie o comprovante aqui no grupo e diga quantas cotas quer.\n📝 Não precisa copiar e colar a lista: eu confiro os comprovantes e posto a lista atualizada ao longo do dia. Todos que enviarem entram!\n\nBoa sorte a todos! 🙌🏻';
 const semana=s=>{const [y,m,d]=s.split('-');return new Date(+y,+m-1,+d).toLocaleDateString('pt-BR',{weekday:'long'})};
-function pixLink(r){const k=S.pix&&S.pix.k;if(!k)return 'fixada no topo do grupo 📌';return k+(S.pix.n?` (${S.pix.n})`:'')}
+function pixLink(r){const k=S.pix&&S.pix.k;if(!k||S.pix.fix)return 'fixada no topo do grupo 📌';return k+(S.pix.n?` (${S.pix.n})`:'')}
 function head(r){
   if(r.head)return r.head;
   const ns=r.prods.map(p=>p.s);
@@ -337,7 +337,7 @@ function vSheet(){
    <button data-act="hedit">✎ Editar texto do aviso</button>
    <div class="grid2"><button class="btn-main" data-act="copy">Copiar tudo</button><button data-act="copyList">Só a lista</button></div>${S.pix&&S.pix.k?'<button data-act="pixcopy" style="width:100%">💸 Só a chave PIX</button>':''}`;
 }
-const VERSAO_APP='v3';
+const VERSAO_APP='v4';
 let instEv=null;
 const standalone=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(x){return false}};
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e});
@@ -537,7 +537,8 @@ function vBase(){
   if(sub==='txt')return seg+`<section class="card"><h2 style="font-size:24px">Chave PIX</h2><p class="mute" style="margin:6px 0 10px">Entra no aviso no lugar de <b>{pix}</b>, como texto comum. No WhatsApp, chave de <b>celular</b> (só números, ex.: 61999990000) ou <b>e-mail</b> fica clicável para copiar. Chave aleatória aparece normal: para facilitar, mande ela sozinha numa mensagem (botão <b>Só a chave PIX</b> na Prévia) e fixe no grupo.</p>
    <label class="f">Chave PIX<input id="pixK" value="${esc((S.pix&&S.pix.k)||'')}" placeholder="Celular, e-mail, CPF ou chave aleatória" autocomplete="off" autocapitalize="off"></label>
    <label class="f" style="margin-top:8px">Nome de quem recebe (opcional)<input id="pixN" value="${esc((S.pix&&S.pix.n)||'')}" placeholder="Sai entre parênteses depois da chave" autocomplete="off"></label>
-   <button class="btn-main" data-act="pixsave" style="margin-top:10px">Salvar chave</button></section>
+   <button class="btn-main" data-act="pixsave" style="margin-top:10px">Salvar chave</button>
+   ${S.pix&&S.pix.k?`<h3 style="font-size:17px;margin-top:16px">No aviso, aparece:</h3><div class="seg" style="margin-top:6px;grid-template-columns:1fr 1fr"><button data-act="pixfix" data-v="0" aria-pressed="${!S.pix.fix}">A chave</button><button data-act="pixfix" data-v="1" aria-pressed="${!!S.pix.fix}">"Fixada no topo 📌"</button></div><p class="mute" style="margin:6px 0 0">Com "Fixada no topo", mande a chave sozinha pelo botão <b>💸 Só a chave PIX</b> da Prévia e fixe a mensagem no grupo.</p>`:''}</section>
    <section class="card" style="margin-top:22px"><h2 style="font-size:24px">Texto padrão do aviso</h2><p class="mute" style="margin:6px 0 10px">Usado em toda rodada nova. As palavras entre chaves são trocadas sozinhas: <b>{produtos}</b> (ex.: Mega & Milionária), <b>{acumulada}</b> (está/estão acumulada/s), <b>{premio}</b> (prêmio do 1º produto, ex.: R$ 150 milhões), <b>{premios}</b> (linhas de prêmio, se preenchidas), <b>{semana}</b> (dia da semana do encerramento), <b>{pix}</b> (chave PIX cadastrada), <b>{cota}</b> (valor único, ou cada valor com o produto entre parênteses quando forem diferentes), <b>{dia}</b> e <b>{hora}</b>. A lista de participantes entra sempre no final.</p>
    <p class="mute" style="margin:0 0 8px">🔒 As palavras destacadas são protegidas: se tentar apagar, o app não deixa. Escreva à vontade em volta delas.</p>
    <div class="tw"><div class="hl" id="tplHl" aria-hidden="true">${hlTpl(S.tpl||DEF_TPL)}</div><textarea id="tplTxt" spellcheck="false">${esc(S.tpl||DEF_TPL)}</textarea></div>
@@ -698,7 +699,8 @@ document.addEventListener('click',ev=>{
   case 'hopen':{if(S.cur){toast('Encerre a rodada atual antes');return}const k=S.hist.findIndex(h=>h.id===id);S.cur=S.hist.splice(k,1)[0];tab='rodada';save();break}
   case 'hdel':if(!confirmBtn(el))return;S.hist=S.hist.filter(h=>h.id!==id);save();break;
   case 'pixcopy':copy(S.pix.k,'Chave PIX copiada');return;
-  case 'pixsave':{const k=$('#pixK').value.trim(),n=$('#pixN').value.trim();S.pix=k?{k,n}:null;save();render();toast(k?'Chave PIX salva':'Chave PIX apagada');return}
+  case 'pixfix':S.pix.fix=el.dataset.v==='1';save();render();toast(S.pix.fix?'Aviso: fixada no topo do grupo':'Aviso: mostra a chave');return;
+  case 'pixsave':{const k=$('#pixK').value.trim(),n=$('#pixN').value.trim();S.pix=k?{k,n,fix:!!(S.pix&&S.pix.fix)}:null;save();render();toast(k?'Chave PIX salva':'Chave PIX apagada');return}
   case 'totTog':S.totLinha=S.totLinha===false;save();render();toast(S.totLinha?'Total ligado':'Total desligado');return;
   case 'bkcopy':copy(JSON.stringify(S),'Backup copiado');return;
   case 'bkload':{if(!confirmBtn(el))return;try{const d=JSON.parse($('#bkin').value);if(!Array.isArray(d.base)||!Array.isArray(d.hist))throw 0;S=d;if(!S.cat)S.cat=CAT0.map(c=>({id:uid(),...c}));
