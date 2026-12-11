@@ -35,6 +35,7 @@ input,textarea,select{font-size:16px;min-height:44px;border:1px solid var(--line
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 /* v5: jogos e importação */
 .sheet .in{overflow-y:auto}
+.sheet .in.jgs>*{flex-shrink:0}
 .jg{display:grid;gap:8px}.op{border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:grid;gap:4px}
 .op b{font-family:Outfit,sans-serif}.op .row{justify-content:space-between;align-items:center}
 .jr{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
@@ -344,7 +345,7 @@ function vSheet(){
    <button data-act="hedit">✎ Editar texto do aviso</button>
    <div class="grid2"><button class="btn-main" data-act="copy">Copiar tudo</button><button data-act="copyList">Só a lista</button></div>${S.pix&&S.pix.k?'<button data-act="pixcopy" style="width:100%">💸 Só a chave PIX</button>':''}`;
 }
-const VERSAO_APP='v5';
+const VERSAO_APP='v6';
 let instEv=null;
 const standalone=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(x){return false}};
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e});
@@ -469,7 +470,7 @@ function cConfirma(){const r=S.cur,L=C.lido||{},e=r.e.find(x=>x.name===C.esc);if
 async function compartilhado(){try{const c=await caches.open('bolao-dinheiro-share'),res=await c.match('./compartilhado');if(!res)return;await c.delete('./compartilhado');const b=await res.blob();const nome=decodeURIComponent(res.headers.get('x-nome')||'');abrirComprovante(b,nome)}catch(x){}}
 const plat=v=>{$('#stAnd').hidden=v!=='and';$('#stIos').hidden=v!=='ios';$('#ipAnd').setAttribute('aria-pressed',v==='and');$('#ipIos').setAttribute('aria-pressed',v==='ios')};
 const grow=t=>{t.style.height='auto';t.style.height=t.scrollHeight+2+'px'};
-const openSheet=()=>{$('#sheetIn').innerHTML=vSheet();$('#sheet').hidden=false};
+const openSheet=()=>{$('#sheetIn').classList.remove('jgs');$('#sheetIn').innerHTML=vSheet();$('#sheet').hidden=false};
 
 async function copy(t,ok){
   try{await navigator.clipboard.writeText(t);toast(ok)}
@@ -557,10 +558,10 @@ function vJogos(){
    <div class="row" style="flex-wrap:nowrap;gap:6px"><select id="jdSel" style="flex:1">${[6,7,8,9,10,11,12,13,14,15].map(n=>`<option value="${n}">${n} dezenas — ${brl(custo(n))}</option>`).join('')}</select><button data-act="jadd" style="flex:none">+ Jogo</button></div>
    ${c.length?`<p class="mute" style="margin:0">Total apostado ${brl(g)} · ${T-g>=0?'sobra '+brl(T-g):'faltam '+brl(g-T)}</p>`:''}
    <h3 style="font-size:17px;margin-top:6px">Prestação de contas</h3>
-   <pre class="msg" style="margin:0">${esc(prestacao(r))}</pre>
+   <pre class="msg" style="margin:0;flex:none;max-height:none;overflow:visible;white-space:pre-wrap">${esc(prestacao(r))}</pre>
    <button class="btn-main" data-act="jcopy">Copiar prestação de contas</button>`;
 }
-const openJogos=()=>{$('#sheetIn').innerHTML=vJogos();$('#sheet').hidden=false};
+const openJogos=()=>{const s=$('#sheetIn');s.classList.add('jgs');s.innerHTML=vJogos();$('#sheet').hidden=false};
 
 /* ---------- v5: importar nomes ---------- */
 function limpaNome(l){
