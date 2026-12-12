@@ -1,6 +1,6 @@
 // Bolão Mega Sena (Bolão 💰) — service worker
 // Ao publicar uma versão nova, troque o número abaixo (v1 → v2 ...).
-const VERSAO = 'bolao-dinheiro-v8';
+const VERSAO = 'bolao-dinheiro-v9';
 const ARQUIVOS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './favicon-32.png'];
 
 self.addEventListener('install', e => {
