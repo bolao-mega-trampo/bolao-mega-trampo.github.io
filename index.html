@@ -209,7 +209,7 @@ input:disabled{opacity:.55;background:var(--bg)!important;cursor:not-allowed}
 .stp .ctl button{width:44px;padding:0;font-size:22px}
 .stp .ctl span{min-width:2ch;text-align:center;font-family:Outfit,sans-serif;font-size:22px;font-weight:800}
 .dock{position:fixed;left:0;right:0;bottom:0;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-top:1px solid var(--line);padding:10px 0 calc(10px + env(safe-area-inset-bottom))}
-.dock .wrap{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.dock .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px}.dock .wrap button{padding-left:10px;padding-right:10px}
 pre.msg{white-space:pre-wrap;font:14px/1.45 Inter,sans-serif;background:var(--bg);border-radius:12px;padding:12px;max-height:360px;overflow:auto;margin:10px 0 0}
 .toast{position:fixed;left:50%;top:calc(16px + env(safe-area-inset-top));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9;max-width:90vw;text-align:center}
 .toast.on{opacity:1}
@@ -223,8 +223,9 @@ td.n,th.n{text-align:right;white-space:nowrap}
 :root[data-mode=dark] .hrs .pbox:nth-child(odd){background:#1d2027;border-color:#30343e}:root[data-mode=dark] .hrs .pbox:nth-child(even){background:#262238;border-color:#4a4022}.hr .a{grid-column:1/-1;display:flex;gap:6px}.hr .a button{flex:1;min-height:40px}
 </style>
 <div class="dock" id="dock" hidden><div class="wrap">
-  <button class="btn-main" data-act="copy">Copiar para o WhatsApp</button>
-  <button data-act="prev">👁 Prévia</button>
+  <button class="btn-main" data-act="copyAviso">📣 Copiar aviso</button>
+  <button data-act="copyList">📋 Copiar lista</button>
+  <button data-act="prev" aria-label="Prévia">👁</button>
 </div></div>
 <div class="sheet" id="sheet" hidden data-act="shut"><div class="in" role="dialog" aria-label="Prévia da mensagem" id="sheetIn"></div></div>
 <input type="file" id="compFile" accept="application/pdf,image/*" hidden>
@@ -348,16 +349,21 @@ let editHead=false;
 function vSheet(){
   const r=S.cur;if(!r)return '';
   if(editHead)return `<div class="row" style="justify-content:space-between"><h3 style="font-size:20px">Editar texto do aviso</h3><button data-act="hcancel" aria-label="Cancelar">✕</button></div>
-   <p class="mute" style="margin:0">Vale só para esta rodada. A lista de participantes continua sendo montada sozinha embaixo do texto.</p>
+   <p class="mute" style="margin:0">Vale só para esta rodada. A lista de participantes é copiada à parte, no botão 📋 Copiar lista.</p>
    <textarea id="headTxt" rows="9" style="flex:1;min-height:180px;line-height:1.45">${esc(head(r))}</textarea>
    <div class="grid2"><button class="btn-main" data-act="hsave">Salvar texto</button><button data-act="hreset">Voltar ao padrão</button></div>`;
-  return `<div class="row" style="justify-content:space-between"><h3 style="font-size:20px">Prévia da mensagem</h3><button data-act="shut" aria-label="Fechar">✕</button></div>
+  const pm='margin:0;flex:none;max-height:none;overflow:visible;white-space:pre-wrap';
+  return `<div class="row" style="justify-content:space-between"><h3 style="font-size:20px">Prévia</h3><button data-act="shut" aria-label="Fechar">✕</button></div>
+   <h3 style="font-size:17px">📣 Aviso</h3>
    ${r.head?'<p class="mute" style="margin:0">✎ Texto personalizado nesta rodada — se mudar produto, data ou hora, ajuste o texto também.</p>':''}
-   <pre class="msg" id="prev" style="margin:0">${esc(msg(r))}</pre>
-   <button data-act="hedit">✎ Editar texto do aviso</button>
-   <div class="grid2"><button class="btn-main" data-act="copy">Copiar tudo</button><button data-act="copyList">Só a lista</button></div>${S.pix&&S.pix.k?'<button data-act="pixcopy" style="width:100%">💸 Só a chave PIX</button>':''}`;
+   <pre class="msg" id="prevAviso" style="${pm}">${esc(head(r).trim())}</pre>
+   <button class="btn-main" data-act="copyAviso">📣 Copiar aviso</button>
+   <div class="grid2"><button data-act="hedit">✎ Editar aviso</button>${S.pix&&S.pix.k?'<button data-act="pixcopy">💸 Só a chave PIX</button>':'<span></span>'}</div>
+   <h3 style="font-size:17px;margin-top:10px">📋 Lista</h3>
+   <pre class="msg" id="prevLista" style="${pm}">${esc(msg(r,true))}</pre>
+   <button class="btn-main" data-act="copyList">📋 Copiar lista</button>`;
 }
-const VERSAO_APP='v11';
+const VERSAO_APP='v12';
 let instEv=null;
 const standalone=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(x){return false}};
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e});
@@ -373,7 +379,7 @@ const TOUR=[
  {tab:'rodada',s:'.hero',t:'Resumo da rodada',x:'Aqui aparecem o valor arrecadado, as cotas de cada produto, quantos já pagaram e o tempo até encerrar.'},
  {tab:'rodada',s:'#lista',t:'Chegou um comprovante?',x:'Pagou 1 cota? Toque direto em "Marcar pago" e pronto, vira ✅ (tocou errado? toque no ✅ Pago para desfazer). Pagou mais? Toque no nome, ajuste com + e −, confira com o Pix e toque em Confirmar ✅. Recebeu o comprovante no WhatsApp? Segure nele → Compartilhar → Bolão 💰 (ou use 📄 Ler comprovante) e o app sugere quem pagou.'},
  {tab:'rodada',s:'.card .seg',t:'Quem não pagou',x:'Escolha como aparece na lista: nome sem ✅ (na abertura), ❌❌❌❌ ou some da lista e a numeração se ajusta.'},
- {tab:'rodada',s:'#dock',t:'Mandar para o grupo',x:'"Copiar para o WhatsApp" copia a mensagem completa — é só colar no grupo. "👁 Prévia" mostra antes e deixa editar o texto do aviso.'},
+ {tab:'rodada',s:'#dock',t:'Mandar para o grupo',x:'"📣 Copiar aviso" copia só a convocação (data, valores, PIX). "📋 Copiar lista" copia só os participantes, com o total. "👁" abre a prévia dos dois e deixa editar o aviso.'},
  {tab:'rodada',s:'[data-act=close]',t:'Fim da rodada',x:'Depois do prazo, toque em Encerrar rodada (confirma com um segundo toque). Ela vai para o Histórico com o balanço.'},
  {tab:'base',s:'.sub',t:'Cadastros',x:'Participantes (sempre em ordem alfabética), produtos com nome e sigla, e o texto padrão do aviso.'},
  {tab:'hist',s:'[data-v=hist]',t:'Histórico',x:'Escolha o mês, veja o total arrecadado e o gasto de cada um, e copie o balanço pronto para a turma.'},
@@ -482,7 +488,7 @@ function cConfirma(){const r=S.cur,L=C.lido||{},e=r.e.find(x=>x.name===C.esc);if
 async function compartilhado(){try{const c=await caches.open('bolao-dinheiro-share'),res=await c.match('./compartilhado');if(!res)return;await c.delete('./compartilhado');const b=await res.blob();const nome=decodeURIComponent(res.headers.get('x-nome')||'');abrirComprovante(b,nome)}catch(x){}}
 const plat=v=>{$('#stAnd').hidden=v!=='and';$('#stIos').hidden=v!=='ios';$('#ipAnd').setAttribute('aria-pressed',v==='and');$('#ipIos').setAttribute('aria-pressed',v==='ios')};
 const grow=t=>{t.style.height='auto';t.style.height=t.scrollHeight+2+'px'};
-const openSheet=()=>{$('#sheetIn').classList.remove('jgs');$('#sheetIn').innerHTML=vSheet();$('#sheet').hidden=false};
+const openSheet=()=>{$('#sheetIn').classList.toggle('jgs',!editHead);$('#sheetIn').innerHTML=vSheet();$('#sheet').hidden=false};
 
 async function copy(t,ok){
   try{await navigator.clipboard.writeText(t);toast(ok)}
@@ -500,7 +506,7 @@ function vForm(){
   ${f.prods.map((p,i)=>`<div class="pbox"><div class="ptit">${esc(p.n)}</div><div class="pr"><label class="f">Sigla<input data-f="c" data-i="${i}" value="${esc(p.c)}" maxlength="8" autocapitalize="off" autocomplete="off"></label>${isV(p)?`<label class="f">Prêmio em bilhões<input data-f="premioB" data-i="${i}" data-mi inputmode="decimal" value="${esc(p.premio?String(toNum(p.premio)/1000).replace('.',','):'')}" placeholder="ex.: 1 ou 1,5"></label>`:`<label class="f">Prêmio em milhões (opcional)<input data-f="premio" data-i="${i}" data-mi inputmode="decimal" value="${esc(String(p.premio||'').replace('.',','))}" placeholder="ex.: 100"></label>`}</div>${f.prods.length>1?(i===0?`<label class="f" style="margin-top:8px">Valor da cota (R$) <span style="font-weight:400">— preenche os outros produtos</span><input data-f="cota" data-money inputmode="numeric" value="${esc(moneyFmt(f.cota))}" placeholder="0,00"></label>`:`<div class="pc"><label class="f" style="margin-top:8px">Valor da cota deste produto (R$)<input data-f="pcota" data-i="${i}" data-money inputmode="numeric" value="${esc(moneyFmt(p.cotaM?p.cota:f.cota))}" placeholder="0,00" ${p.cotaM?'':'disabled'}></label><label class="chk"><input type="checkbox" data-act="pchk" data-i="${i}" ${p.cotaM?'checked':''}> Editar valor da cota</label></div>`):''}</div>`).join('')}
   <div class="grid2" style="margin-top:12px">${f.prods.length>1?'':`<label class="f">Valor da cota (R$)<input data-f="cota" data-money inputmode="numeric" value="${esc(moneyFmt(f.cota))}" placeholder="0,00"></label>`}<label class="f">Encerra às<input data-f="hora" type="time" value="${f.hora}"></label></div>
   <label class="f" style="margin-top:10px">Dia do encerramento<input data-f="prazo" type="date" value="${f.prazo}"></label>
-  ${f.prods.some(isV)?'<p class="mute" style="margin:10px 0 0">🎆 Mega da Virada: usa o aviso próprio da Virada (Cadastros → Texto). Cotas fecham em 30/12 (lotéricas podem fechar cedo no dia 31). Apostas na Caixa até 22h de 31/12; sorteio em 1º/1 às 11h.</p>':''}
+  ${f.prods.some(isV)?'<p class="mute" style="margin:10px 0 0">🎆 Mega da Virada: usa o aviso próprio da Virada (Cadastros → Texto). Cotas fecham em 30/12 às 17h (a lotérica fecha às 18h). Apostas na Caixa até 22h de 31/12; sorteio em 1º/1 às 11h.</p>':''}
   <div class="row" style="margin-top:14px"><button class="btn-main" data-act="fsave">${S.cur?'Salvar alterações':'Abrir rodada com a lista fixa'}</button>${S.cur?'<button data-act="fcancel" style="width:100%">Cancelar</button>':''}</div>
   ${S.cur?'<button class="btn-danger" data-act="fdisc" style="width:100%;margin-top:14px">🗑 Descartar esta rodada</button><p class="mute" style="margin:6px 0 0">Apaga a rodada e os pagamentos marcados, sem ir para o Histórico, e volta para a tela de nova rodada. Para guardar, use Encerrar rodada.</p>':''}
   </section>`;
@@ -816,7 +822,7 @@ document.addEventListener('click',ev=>{
   case 'fprod':{const c=S.cat[i],k=form.prods.findIndex(p=>p.n===c.n);
     if(k>=0){if(form.prods.length>1)form.prods.splice(k,1)}
     else{const nv={n:c.n,s:c.s,c:c.c,premio:'',cota:form.cota};
-      if(isV(c)){form.prods=form.prods.filter(p=>!(/mega/i.test(p.n)&&!isV(p)));nv.premio='1000';form.prods.unshift(nv);if(!/-12-3[01]$/.test(form.prazo||'')){form.prazo=new Date().getFullYear()+'-12-30';form.hora='18:00'}}
+      if(isV(c)){form.prods=form.prods.filter(p=>!(/mega/i.test(p.n)&&!isV(p)));nv.premio='1000';form.prods.unshift(nv);if(!/-12-3[01]$/.test(form.prazo||'')){form.prazo=new Date().getFullYear()+'-12-30';form.hora='17:00'}}
       else{if(/mega/i.test(c.n))form.prods=form.prods.filter(p=>!isV(p));form.prods.push(nv)}
       if(!form.prods.length)form.prods.push(nv)}
     break}
@@ -865,7 +871,8 @@ document.addEventListener('click',ev=>{
   case 'tmode':tplMode=el.dataset.v;tplLast=null;break;
   case 'treset':if(!confirmBtn(el))return;S[tplKey()]=null;tplLast=null;save();toast('Texto original restaurado');break;
   case 'copy':copy(msg(r),'Mensagem copiada — é só colar no grupo');return;
-  case 'copyList':copy(msg(r,true),'Lista copiada');return;
+  case 'copyAviso':copy(head(r).trim(),'Aviso copiado — é só colar no grupo');return;
+  case 'copyList':copy(msg(r,true),'Lista copiada — é só colar no grupo');return;
   case 'badd':{const n=$('#novo').value.trim();if(!n)return;if(S.base.some(b=>b.name.toLowerCase()===n.toLowerCase())){toast('Já está na lista');return}S.base.push({id:uid(),name:n,usual:1});S.seeded=false;if(S.cur&&S.cur.out)S.cur.out=S.cur.out.filter(x=>x!==low(n));const ent2=sync();ordena();save();$('#novo')&&($('#novo').value='');toast(ent2?n+' adicionado — já entrou na rodada aberta':n+' adicionado');break}
   case 'pedit':{const c=S.cat.find(c=>c.id===id);pform={n:c.n,s:c.s,c:c.c,id};render();window.scrollTo({top:0,behavior:'smooth'});return}
   case 'pcancel':pform={n:'',s:'',c:'',id:null};break;
