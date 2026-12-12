@@ -41,6 +41,10 @@ input,textarea,select{font-size:16px;min-height:44px;border:1px solid var(--line
 .jr{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
 .jr .ctl{display:flex;align-items:center;gap:6px}.jr .ctl button{width:40px;min-height:40px;padding:0}
 .kv{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.ft{padding:0;min-height:0;aspect-ratio:3/4;overflow:hidden;border-radius:12px}.ft img{width:100%;height:100%;object-fit:cover;display:block}
+.btnlike{display:flex;align-items:center;justify-content:center;min-height:44px;border:1px solid var(--line);border-radius:12px;font-weight:600;cursor:pointer}
+#fv{position:fixed;inset:0;z-index:60;background:#0b0c0ef2;overflow-y:auto}#fv[hidden]{display:none}.fvb{max-width:640px;margin:0 auto;padding:16px;display:grid;gap:14px}
+#fv figure{margin:0;display:grid;gap:8px}#fv figure img{width:100%;border-radius:12px;background:#222}#fv button[data-act=fclose]{background:#ffffff1a;color:#fff;border-color:#ffffff33}
 </style>
 </head>
 <body>
@@ -297,10 +301,10 @@ function cotaTxt(r){if(!difere(r))return brl(cotaOf(r,0));const g=[];r.prods.for
 
 function toNum(v){if(typeof v==='number')return v;const n=parseFloat(String(v||'').replace(/\./g,'').replace(',','.'));return isNaN(n)?0:n}
 function moneyFmt(v){if(v===''||v==null)return '';const n=toNum(v);return n?n.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):String(v)}
-const TOK=['{produtos}','{acumulada}','{premios}','{premio}','{cota}','{dia}','{semana}','{hora}','{pix}'];
+const TOK=['{produtos}','{acumulada}','{premios}','{premio}','{cota}','{dia}','{semana}','{hora}','{pix}','{faltam}'];
 const cnt=(s,t)=>s.split(t).length-1;
-const hlTpl=s=>esc(s).replace(/\{(produtos|acumulada|premios|premio|cota|dia|semana|hora|pix)\}/g,'<mark>$&</mark>')+'\n';
-function tplPreview(t){const r=S.cur||{prods:[{s:'Mega',premio:'45'}],cota:15,prazo:today(),hora:'12:00'};const o=S.tpl;S.tpl=t;const x=head({...r,head:null});S.tpl=o;return x}
+const hlTpl=s=>esc(s).replace(/\{(produtos|acumulada|premios|premio|cota|dia|semana|hora|pix|faltam)\}/g,'<mark>$&</mark>')+'\n';
+function tplPreview(t){const r=S.cur||{prods:[{s:'Mega',premio:tplMode==='v'?'1000':'45'}],cota:15,prazo:today(),hora:'12:00'};const k=tplKey(),o=S[k];S[k]=t;const x=head({...r,head:null,virada:tplMode==='v'});S[k]=o;return x}
 let tplLast=null;
 function premio(v){
   const n=parseFloat(String(v).replace(/\./g,'').replace(',','.'));
@@ -310,6 +314,11 @@ function premio(v){
   return `R$ ${f(n)} ${n<2?'milhão':'milhões'}`;
 }
 const DEF_TPL='🍀 *Bolão {produtos}* 🍀\n💰 Prêmio estimado: *{premio}*\n📅 Sorteio: {semana} ({dia}), às 21h\n\n🚨 Arrecadação aberta! Cota: *{cota}*\n🎯 Estratégia: apostas com mais números, para aumentar as chances do grupo.\n⏰ Encerramento das cotas: {semana} ({dia}), às {hora}.\n\n💸 *Chave PIX:* {pix}\n\n✅ *Como participar:* envie o comprovante aqui no grupo e diga quantas cotas quer.\n📝 Não precisa copiar e colar a lista: eu confiro os comprovantes e posto a lista atualizada ao longo do dia. Todos que enviarem entram!\n\nBoa sorte a todos! 🙌🏻';
+const DEF_TPLV='🎆 *Bolão da Mega da Virada* 🎆\n💰 Prêmio estimado: *{premio}*, e não acumula!\n📅 Sorteio: 1º de janeiro, às 11h\n⏳ {faltam}\n\n🚨 Arrecadação aberta! Cota: *{cota}*\n⏰ Encerramento das cotas: {semana} ({dia}), às {hora}.\n\n💸 *Chave PIX:* {pix}\n\n✅ *Como participar:* envie o comprovante aqui no grupo e diga quantas cotas quer.\n📝 Não precisa copiar e colar a lista: eu confiro os comprovantes e posto a lista atualizada ao longo dos dias.\n\nVamos fechar o ano com chave de ouro! 🥂🍀';
+let tplMode='n';
+const tplKey=()=>tplMode==='v'?'tplV':'tpl',tplDef=()=>tplMode==='v'?DEF_TPLV:DEF_TPL,curT=()=>S[tplKey()]||tplDef();
+function faltam(s){const [y,m,dd]=s.split('-').map(Number),a=new Date(y,m-1,dd),h=new Date();h.setHours(0,0,0,0);const n=Math.round((a-h)/864e5);
+  return n>1?`Faltam ${n} dias para fechar as cotas`:n===1?'Falta 1 dia para fechar as cotas':n===0?'Último dia para entrar!':'Cotas encerradas'}
 const semana=s=>{const [y,m,d]=s.split('-');return new Date(+y,+m-1,+d).toLocaleDateString('pt-BR',{weekday:'long'})};
 function pixLink(r){const k=S.pix&&S.pix.k;if(!k||S.pix.fix)return 'fixada no topo do grupo 📌';return k+(S.pix.n?` (${S.pix.n})`:'')}
 function head(r){
@@ -318,8 +327,8 @@ function head(r){
   const tit=ns.length>1?ns.slice(0,-1).join(', ')+' & '+ns.at(-1):ns[0];
   const pr=r.prods.filter(p=>p.premio).map(p=>`🏆 ${p.s}: ${premio(p.premio)}\n`).join('');
   const p1=r.prods.find(p=>p.premio);
-  const v={produtos:tit,acumulada:ns.length>1?'estão acumuladas':'está acumulada',premios:pr,premio:p1?premio(p1.premio):'a confirmar',cota:cotaTxt(r),dia:dm(r.prazo),semana:semana(r.prazo),hora:hh(r.hora),pix:pixLink(r)};
-  return (S.tpl||DEF_TPL).replace(/\{(\w+)\}/g,(m,k)=>k in v?v[k]:m);
+  const v={produtos:tit,acumulada:ns.length>1?'estão acumuladas':'está acumulada',premios:pr,premio:p1?premio(p1.premio):'a confirmar',cota:cotaTxt(r),dia:dm(r.prazo),semana:semana(r.prazo),hora:hh(r.hora),pix:pixLink(r),faltam:faltam(r.prazo)};
+  return (r.virada?(S.tplV||DEF_TPLV):(S.tpl||DEF_TPL)).replace(/\{(\w+)\}/g,(m,k)=>k in v?v[k]:m);
 }
 const brlC=v=>Number.isInteger(v)?'R$ '+v.toLocaleString('pt-BR'):brl(v);
 function totLinha(r){const n=tot(r).reduce((a,b)=>a+b,0);if(!n)return '';const s=`${n} ${n===1?'cota':'cotas'} · ${brl(arrec(r))}`;return difere(r)?s:`${s} (${n} × ${brlC(cotaOf(r,0))})`}
@@ -345,7 +354,7 @@ function vSheet(){
    <button data-act="hedit">✎ Editar texto do aviso</button>
    <div class="grid2"><button class="btn-main" data-act="copy">Copiar tudo</button><button data-act="copyList">Só a lista</button></div>${S.pix&&S.pix.k?'<button data-act="pixcopy" style="width:100%">💸 Só a chave PIX</button>':''}`;
 }
-const VERSAO_APP='v7';
+const VERSAO_APP='v8';
 let instEv=null;
 const standalone=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(x){return false}};
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e});
@@ -488,6 +497,7 @@ function vForm(){
   ${f.prods.map((p,i)=>`<div class="pbox"><div class="ptit">${esc(p.n)}</div><div class="pr"><label class="f">Sigla<input data-f="c" data-i="${i}" value="${esc(p.c)}" maxlength="8" autocapitalize="off" autocomplete="off"></label><label class="f">Prêmio em milhões (opcional)<input data-f="premio" data-i="${i}" data-mi inputmode="decimal" value="${esc(String(p.premio||'').replace('.',','))}" placeholder="ex.: 100"></label></div>${f.prods.length>1?(i===0?`<label class="f" style="margin-top:8px">Valor da cota (R$) <span style="font-weight:400">— preenche os outros produtos</span><input data-f="cota" data-money inputmode="numeric" value="${esc(moneyFmt(f.cota))}" placeholder="0,00"></label>`:`<div class="pc"><label class="f" style="margin-top:8px">Valor da cota deste produto (R$)<input data-f="pcota" data-i="${i}" data-money inputmode="numeric" value="${esc(moneyFmt(p.cotaM?p.cota:f.cota))}" placeholder="0,00" ${p.cotaM?'':'disabled'}></label><label class="chk"><input type="checkbox" data-act="pchk" data-i="${i}" ${p.cotaM?'checked':''}> Editar valor da cota</label></div>`):''}</div>`).join('')}
   <div class="grid2" style="margin-top:12px">${f.prods.length>1?'':`<label class="f">Valor da cota (R$)<input data-f="cota" data-money inputmode="numeric" value="${esc(moneyFmt(f.cota))}" placeholder="0,00"></label>`}<label class="f">Encerra às<input data-f="hora" type="time" value="${f.hora}"></label></div>
   <label class="f" style="margin-top:10px">Dia do encerramento<input data-f="prazo" type="date" value="${f.prazo}"></label>
+  <button data-act="fvir" aria-pressed="${!!f.virada}" style="width:100%;margin-top:12px">${f.virada?'🎆 Mega da Virada: ligado':'🎆 É bolão da Mega da Virada?'}</button>${f.virada?'<p class="mute" style="margin:6px 0 0">Usa o aviso próprio da Virada (Cadastros → Texto). Apostas na Caixa até 22h de 31/12; sorteio em 1º/1 às 11h.</p>':''}
   <div class="row" style="margin-top:14px"><button class="btn-main" data-act="fsave">${S.cur?'Salvar alterações':'Abrir rodada com a lista fixa'}</button>${S.cur?'<button data-act="fcancel" style="width:100%">Cancelar</button>':''}</div>
   </section>`;
 }
@@ -499,7 +509,7 @@ function vRodada(){
   const t=tot(r),pagos=r.e.filter(e=>e.ok).length,arr=arrec(r);
   const pct=r.e.length?Math.round(pagos/r.e.length*100):0;
   return `<section class="card hero">
-   <div class="row" style="justify-content:space-between"><h2 style="font-size:24px">${esc(r.prods.map(p=>p.s).join(' & '))}</h2><span class="cd" id="cd">${cd(r)}</span></div>
+   <div class="row" style="justify-content:space-between"><h2 style="font-size:24px">${r.virada?'🎆 ':''}${esc(r.prods.map(p=>p.s).join(' & '))}</h2><span class="cd" id="cd">${cd(r)}</span></div>
    <p class="mute" style="margin:4px 0 0">Encerra dia ${dm(r.prazo)} às ${hh(r.hora)}</p>
    <div class="score" style="margin-top:14px"><div><div class="mute">Arrecadado</div><div class="big">${brl(arr)}</div></div>
    <div>${r.prods.map((p,i)=>`<div class="pp"><span>${esc(p.s)}${difere(r)?` <span class="mute">· ${brl(cotaOf(r,i))}</span>`:''}</span><b>${t[i]} cota${t[i]===1?'':'s'}</b></div>`).join('')}</div></div>
@@ -604,9 +614,32 @@ function vJogos(){
    <div id="jBol" style="display:grid;gap:8px">${vJBol()}</div>
    <h3 style="font-size:17px;margin-top:6px">Prestação de contas</h3>
    <pre class="msg" style="margin:0;flex:none;max-height:none;overflow:visible;white-space:pre-wrap">${esc(prestacao(r))}</pre>
-   <button class="btn-main" data-act="jcopy">Copiar prestação de contas</button>`;
+   <button class="btn-main" data-act="jcopy">Copiar prestação de contas</button>
+   ${vFotosMini()}`;
 }
-const openJogos=()=>{const s=$('#sheetIn'),y=s.scrollTop;s.classList.add('jgs');s.innerHTML=vJogos();$('#sheet').hidden=false;s.scrollTop=y};
+/* ---------- v8: fotos do bilhete (IndexedDB, só neste celular) ---------- */
+const FDB=()=>new Promise((ok,er)=>{const q=indexedDB.open('bolao-dinheiro-fotos',1);q.onupgradeneeded=()=>q.result.createObjectStore('f');q.onsuccess=()=>ok(q.result);q.onerror=()=>er(q.error)});
+const fOp=(m,fn)=>FDB().then(db=>new Promise((ok,er)=>{const tx=db.transaction('f',m),st=tx.objectStore('f'),q=fn(st);tx.oncomplete=()=>ok(q&&q.result);tx.onerror=()=>er(tx.error)}));
+const fPut=(id,b)=>fOp('readwrite',s=>s.put(b,id)),fGet=id=>fOp('readonly',s=>s.get(id)),fDel=id=>fOp('readwrite',s=>s.delete(id));
+async function reduz(file){
+  let img;try{img=await createImageBitmap(file)}catch(x){img=await new Promise((ok,er)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=er;i.src=URL.createObjectURL(file)})}
+  const M=1600,w=img.width,h=img.height,k=Math.min(1,M/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height);return await new Promise(ok=>c.toBlob(ok,'image/jpeg',0.75));
+}
+const fURL={};
+function carregaFotos(){document.querySelectorAll('img[data-foto]').forEach(im=>{const id=im.dataset.foto;if(fURL[id]){im.src=fURL[id];return}fGet(id).then(b=>{if(b){fURL[id]=URL.createObjectURL(b);im.src=fURL[id]}else im.alt='Foto não encontrada neste celular'}).catch(()=>{})})}
+const fotosDe=w=>w==='cur'?S.cur:S.hist.find(h=>h.id===w);
+function vFotosMini(){const r=S.cur,fs=(r&&r.fotos)||[];
+  return `<h3 style="font-size:17px;margin-top:6px">🧾 Fotos do bilhete</h3>
+   ${fs.length?`<div class="fts">${fs.map(f=>`<button data-act="fver" data-id="cur" class="ft" aria-label="Ver foto"><img data-foto="${f}" alt="Foto do bilhete"></button>`).join('')}</div>`:'<p class="mute" style="margin:0">Tire foto dos jogos registrados na lotérica. Elas ficam guardadas nesta rodada e no histórico.</p>'}
+   <label class="btnlike" for="fotoIn">📷 Adicionar foto</label><input id="fotoIn" type="file" accept="image/*" multiple hidden>
+   <p class="mute" style="margin:0">As fotos ficam só neste celular e não entram no backup por texto.</p>`}
+let fvW=null;
+function vFV(){const r=fotosDe(fvW),fs=(r&&r.fotos)||[];
+  return `<div class="fvb"><div class="row" style="justify-content:space-between"><h3 style="font-size:20px;color:#fff">🧾 ${r?esc(dm(r.prazo)+' · '+r.prods.map(p=>p.s).join(' & ')):''}</h3><button data-act="fclose" aria-label="Fechar">✕</button></div>
+   ${fs.map(f=>`<figure><img data-foto="${f}" alt="Foto do bilhete"><div class="grid2"><button class="btn-main" data-act="fshare" data-v="${f}">Compartilhar</button><button class="btn-danger" data-act="fdel" data-v="${f}">Apagar</button></div></figure>`).join('')||'<p style="color:#fff">Sem fotos.</p>'}</div>`}
+function abreFV(w){fvW=w;let o=$('#fv');if(!o){o=document.createElement('div');o.id='fv';document.body.appendChild(o)}o.innerHTML=vFV();o.hidden=false;carregaFotos()}
+const openJogos=()=>{const s=$('#sheetIn'),y=s.scrollTop;s.classList.add('jgs');s.innerHTML=vJogos();$('#sheet').hidden=false;s.scrollTop=y;carregaFotos()};
 
 /* ---------- v5: importar nomes ---------- */
 function limpaNome(l){
@@ -651,10 +684,11 @@ function vBase(){
    <label class="f" style="margin-top:8px">Nome de quem recebe (opcional)<input id="pixN" value="${esc((S.pix&&S.pix.n)||'')}" placeholder="Sai entre parênteses depois da chave" autocomplete="off"></label>
    <button class="btn-main" data-act="pixsave" style="margin-top:10px">Salvar chave</button>
    ${S.pix&&S.pix.k?`<h3 style="font-size:17px;margin-top:16px">No aviso, aparece:</h3><div class="seg" style="margin-top:6px;grid-template-columns:1fr 1fr"><button data-act="pixfix" data-v="0" aria-pressed="${!S.pix.fix}">A chave</button><button data-act="pixfix" data-v="1" aria-pressed="${!!S.pix.fix}">"Fixada no topo 📌"</button></div><p class="mute" style="margin:6px 0 0">Com "Fixada no topo", mande a chave sozinha pelo botão <b>💸 Só a chave PIX</b> da Prévia e fixe a mensagem no grupo.</p>`:''}</section>
-   <section class="card" style="margin-top:22px"><h2 style="font-size:24px">Texto padrão do aviso</h2><p class="mute" style="margin:6px 0 10px">Usado em toda rodada nova. As palavras entre chaves são trocadas sozinhas: <b>{produtos}</b> (ex.: Mega & Milionária), <b>{acumulada}</b> (está/estão acumulada/s), <b>{premio}</b> (prêmio do 1º produto, ex.: R$ 150 milhões), <b>{premios}</b> (linhas de prêmio, se preenchidas), <b>{semana}</b> (dia da semana do encerramento), <b>{pix}</b> (chave PIX cadastrada), <b>{cota}</b> (valor único, ou cada valor com o produto entre parênteses quando forem diferentes), <b>{dia}</b> e <b>{hora}</b>. A lista de participantes entra sempre no final.</p>
+   <section class="card" style="margin-top:22px"><h2 style="font-size:24px">Texto padrão do aviso</h2><p class="mute" style="margin:6px 0 10px">Usado em toda rodada nova. As palavras entre chaves são trocadas sozinhas: <b>{produtos}</b> (ex.: Mega & Milionária), <b>{acumulada}</b> (está/estão acumulada/s), <b>{premio}</b> (prêmio do 1º produto, ex.: R$ 150 milhões), <b>{premios}</b> (linhas de prêmio, se preenchidas), <b>{semana}</b> (dia da semana do encerramento), <b>{pix}</b> (chave PIX cadastrada), <b>{faltam}</b> (dias até fechar as cotas), <b>{cota}</b> (valor único, ou cada valor com o produto entre parênteses quando forem diferentes), <b>{dia}</b> e <b>{hora}</b>. A lista de participantes entra sempre no final.</p>
    <p class="mute" style="margin:0 0 8px">🔒 As palavras destacadas são protegidas: se tentar apagar, o app não deixa. Escreva à vontade em volta delas.</p>
-   <div class="tw"><div class="hl" id="tplHl" aria-hidden="true">${hlTpl(S.tpl||DEF_TPL)}</div><textarea id="tplTxt" spellcheck="false">${esc(S.tpl||DEF_TPL)}</textarea></div>
-   <h3 style="font-size:17px;margin-top:14px">Como fica</h3><pre class="msg" id="tplPrev">${esc(tplPreview(S.tpl||DEF_TPL))}</pre>
+   <div class="seg" style="grid-template-columns:1fr 1fr;margin-bottom:10px"><button data-act="tmode" data-v="n" aria-pressed="${tplMode==='n'}">Aviso normal</button><button data-act="tmode" data-v="v" aria-pressed="${tplMode==='v'}">🎆 Mega da Virada</button></div>
+   <div class="tw"><div class="hl" id="tplHl" aria-hidden="true">${hlTpl(curT())}</div><textarea id="tplTxt" spellcheck="false">${esc(curT())}</textarea></div>
+   <h3 style="font-size:17px;margin-top:14px">Como fica</h3><pre class="msg" id="tplPrev">${esc(tplPreview(curT()))}</pre>
    <div class="grid2" style="margin-top:10px"><button class="btn-main" data-act="tsave">Salvar texto padrão</button><button data-act="treset">Restaurar original</button></div></section>
    <section class="card" style="margin-top:22px"><h2 style="font-size:22px">Total no fim da lista</h2><p class="mute" style="margin:6px 0 10px">Acrescenta no fim da lista copiada uma linha com as cotas pagas e o valor, por exemplo: <b>26 cotas · R$ 390,00 (26 × R$ 15)</b>. Conta só quem está com ✅.</p>
    <button data-act="totTog" aria-pressed="${S.totLinha!==false}" style="width:100%">${S.totLinha!==false?'✅ Ligado — toque para desligar':'Desligado — toque para ligar'}</button></section>`;
@@ -690,7 +724,7 @@ function vHist(){
      <div class="tip"><span>Quem entrou em <b>todas as rodadas do mês com 1 cota</b> em cada produto gastou</span><b class="tipv">${brl(um)}</b></div>
      <button class="btn-main" style="margin-top:12px" data-act="cbal" data-v="${k}">Copiar balanço do mês</button>
      <details class="gp"><summary><span>👥 Gasto por participante (${np})</span><svg class="chev" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><table><tbody>${Object.entries(pes).sort((a,b)=>b[1]-a[1]).map(([n,v])=>`<tr><td>${esc(n)}</td><td class="n">${brl(v)}</td></tr>`).join('')}</tbody></table></details>
-     <h3 style="font-size:18px;margin-top:16px">Rodadas</h3><div class="hrs">${hs.map(h=>`<div class="hr pbox"><span>${dm(h.prazo)} · ${esc(h.prods.map(p=>p.s).join(' & '))}</span><b style="white-space:nowrap">${brl(arrec(h))}</b><span class="a"><button data-act="hcopy" data-id="${h.id}">Copiar</button><button data-act="hopen" data-id="${h.id}">Reabrir</button><button class="btn-danger" data-act="hdel" data-id="${h.id}">Excluir</button></span></div>`).join('')}</div></section>`;
+     <h3 style="font-size:18px;margin-top:16px">Rodadas</h3><div class="hrs">${hs.map(h=>`<div class="hr pbox"><span>${dm(h.prazo)} · ${esc(h.prods.map(p=>p.s).join(' & '))}</span><b style="white-space:nowrap">${brl(arrec(h))}</b><span class="a">${(h.fotos||[]).length?`<button data-act="hfotos" data-id="${h.id}">🧾 ${h.fotos.length}</button>`:''}<button data-act="hcopy" data-id="${h.id}">Copiar</button><button data-act="hopen" data-id="${h.id}">Reabrir</button><button class="btn-danger" data-act="hdel" data-id="${h.id}">Excluir</button></span></div>`).join('')}</div></section>`;
   }).join('');
 }
 
@@ -725,8 +759,8 @@ document.addEventListener('input',ev=>{
   if(t.id==='jvIn'){jv=toNum(t.value);const x=$('#jRes');if(x)x.innerHTML=vJRes();return}
   if(t.id==='jcIn'){const v=parseInt(t.value,10);jcot=isNaN(v)?0:v;const x=$('#jBol');if(x)x.innerHTML=vJBol();return}
   if(t.id==='tplTxt'){
-    const v=t.value,last=tplLast??(S.tpl||DEF_TPL);
-    if(TOK.some(k=>cnt(v,k)<cnt(last,k))){let pos=t.selectionStart;t.value=last;const re=/\{(produtos|acumulada|premios|premio|cota|dia|semana|hora|pix)\}/g;let m;while(m=re.exec(last)){if(pos>m.index&&pos<m.index+m[0].length){pos=m.index+m[0].length;break}}try{t.setSelectionRange(pos,pos)}catch(x){}toast('🔒 Essa palavra-chave não pode ser apagada')}
+    const v=t.value,last=tplLast??curT();
+    if(TOK.some(k=>cnt(v,k)<cnt(last,k))){let pos=t.selectionStart;t.value=last;const re=/\{(produtos|acumulada|premios|premio|cota|dia|semana|hora|pix|faltam)\}/g;let m;while(m=re.exec(last)){if(pos>m.index&&pos<m.index+m[0].length){pos=m.index+m[0].length;break}}try{t.setSelectionRange(pos,pos)}catch(x){}toast('🔒 Essa palavra-chave não pode ser apagada')}
     else tplLast=v;
     $('#tplHl').innerHTML=hlTpl(t.value);$('#tplPrev').textContent=tplPreview(t.value);grow(t);return}
   if(t.dataset.pf){pform[t.dataset.pf]=t.value;return}
@@ -736,6 +770,8 @@ document.addEventListener('input',ev=>{
     else if(f==='pcota'){const pp=form.prods[+t.dataset.i];pp.cota=toNum(t.value);pp.cotaM=true}
     else{form[f]=f==='cota'?toNum(t.value):t.value;if(f==='cota')form.prods.forEach((pp,i)=>{if(!pp.cotaM){pp.cota=form.cota;const x=document.querySelector(`[data-f=pcota][data-i="${i}"]`);if(x)x.value=moneyFmt(form.cota)}})}}
 });
+document.addEventListener('change',async ev=>{if(ev.target.id!=='fotoIn'||!S.cur)return;const fs=[...ev.target.files];if(!fs.length)return;toast('Guardando '+(fs.length>1?fs.length+' fotos':'a foto')+'…');
+  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();for(const f of fs){const b=await reduz(f),id=uid();await fPut(id,b);(S.cur.fotos=S.cur.fotos||[]).push(id)}save();openJogos();toast(fs.length>1?'Fotos guardadas':'Foto guardada')}catch(x){toast('Não consegui guardar a foto')}});
 document.addEventListener('change',ev=>{if(ev.target.id==='compFile'&&ev.target.files[0]){const f=ev.target.files[0];abrirComprovante(f,f.name)}});
 document.addEventListener('focusout',ev=>{
   const t=ev.target;if(!form||!t.dataset||!t.dataset.f)return;
@@ -760,11 +796,12 @@ document.addEventListener('click',ev=>{
     if(!form.cota||!form.prazo||!form.hora){toast('Preencha produto, cota, dia e hora');return}
     if(!(form.cota>0)){toast('O valor da cota precisa ser maior que zero');return}
     form.prods.forEach((p,i)=>{if(i===0||!p.cotaM||!toNum(p.cota))p.cota=form.cota;p.cota=toNum(p.cota);if(form.prods.length===1)p.cota=form.cota});
-    if(r){const old=r.prods;r.e.forEach(e=>{e.q=form.prods.map(p=>{const j=old.findIndex(o=>o.n===p.n);return j>=0?e.q[j]:(e.ok?0:1)})});Object.assign(r,{prods:form.prods,cota:form.cota,prazo:form.prazo,hora:form.hora})}
-    else S.cur={id:uid(),prods:form.prods,cota:form.cota,prazo:form.prazo,hora:form.hora,modo:'sem',out:[],e:S.base.map(b=>({id:uid(),name:b.name,q:form.prods.map(()=>1),ok:false}))};
+    if(r){const old=r.prods;r.e.forEach(e=>{e.q=form.prods.map(p=>{const j=old.findIndex(o=>o.n===p.n);return j>=0?e.q[j]:(e.ok?0:1)})});Object.assign(r,{prods:form.prods,cota:form.cota,prazo:form.prazo,hora:form.hora,virada:!!form.virada})}
+    else S.cur={id:uid(),prods:form.prods,cota:form.cota,prazo:form.prazo,hora:form.hora,virada:!!form.virada,modo:'sem',out:[],e:S.base.map(b=>({id:uid(),name:b.name,q:form.prods.map(()=>1),ok:false}))};
     form=null;save();toast('Rodada pronta');break}
   case 'fcancel':form=null;break;
-  case 'edit':form={prods:r.prods.map((p,i)=>({...p,cota:cotaOf(r,i),cotaM:i>0&&cotaOf(r,i)!==cotaOf(r,0)})),cota:cotaOf(r,0),prazo:r.prazo,hora:r.hora};break;
+  case 'fvir':form.virada=!form.virada;if(form.virada){const y=new Date().getFullYear();if(!/-12-31$/.test(form.prazo||'')){form.prazo=y+'-12-31';form.hora='18:00'}const c=S.cat.find(c=>/mega/i.test(c.n));if(c&&!form.prods.some(p=>p.n===c.n))form.prods.unshift({n:c.n,s:c.s,c:c.c,premio:''});const mp=form.prods.find(p=>/mega/i.test(p.n));if(mp&&!mp.premio)mp.premio='1000'}break;
+  case 'edit':form={prods:r.prods.map((p,i)=>({...p,cota:cotaOf(r,i),cotaM:i>0&&cotaOf(r,i)!==cotaOf(r,0)})),cota:cotaOf(r,0),prazo:r.prazo,hora:r.hora,virada:!!r.virada};break;
   case 'close':{if(!confirmBtn(el))return;const pagos=r.e.filter(e=>e.ok);S.hist.push({...r,e:pagos.map(e=>({...e}))});S.cur=null;open=null;save();toast('Rodada encerrada e salva no histórico');break}
   case 'modo':r.modo=el.dataset.v;save();break;
   case 'open':open=open===id?null:id;part();return;
@@ -795,8 +832,9 @@ document.addEventListener('click',ev=>{
   case 'hcancel':editHead=false;openSheet();return;
   case 'hsave':{const t=$('#headTxt').value.trim();r.head=t||null;editHead=false;save();openSheet();toast('Texto salvo para esta rodada');return}
   case 'hreset':r.head=null;editHead=false;save();openSheet();toast('Texto padrão restaurado');return;
-  case 'tsave':{const t=$('#tplTxt').value.trim();tplLast=null;S.tpl=t&&t!==DEF_TPL?t:null;save();toast('Texto padrão salvo');break}
-  case 'treset':if(!confirmBtn(el))return;S.tpl=null;tplLast=null;save();toast('Texto original restaurado');break;
+  case 'tsave':{const t=$('#tplTxt').value.trim();tplLast=null;S[tplKey()]=t&&t!==tplDef()?t:null;save();toast('Texto padrão salvo');break}
+  case 'tmode':tplMode=el.dataset.v;tplLast=null;break;
+  case 'treset':if(!confirmBtn(el))return;S[tplKey()]=null;tplLast=null;save();toast('Texto original restaurado');break;
   case 'copy':copy(msg(r),'Mensagem copiada — é só colar no grupo');return;
   case 'copyList':copy(msg(r,true),'Lista copiada');return;
   case 'badd':{const n=$('#novo').value.trim();if(!n)return;if(S.base.some(b=>b.name.toLowerCase()===n.toLowerCase())){toast('Já está na lista');return}S.base.push({id:uid(),name:n,usual:1});S.seeded=false;if(S.cur&&S.cur.out)S.cur.out=S.cur.out.filter(x=>x!==low(n));const ent2=sync();ordena();save();$('#novo')&&($('#novo').value='');toast(ent2?n+' adicionado — já entrou na rodada aberta':n+' adicionado');break}
@@ -812,7 +850,7 @@ document.addEventListener('click',ev=>{
     copy(`${sau}, turma!\n\nFiz um balanço para que todos tenham uma noção de quanto, em média, uma pessoa gasta com os jogos.\n\nEm ${mes(k)} tivemos ${hs.length} rodada${hs.length>1?'s':''}, somando ${jogos} produto${jogos>1?'s':''} jogado${jogos>1?'s':''}. Quem participou de todos com 1 cota em cada produto gastou ${brl(um)}.\n\nEstou passando essas informações apenas para esclarecer as dúvidas de algumas pessoas e dar uma noção dos valores gastos por mês. 👍`,'Balanço copiado');return}
   case 'hcopy':{const h=S.hist.find(h=>h.id===id);copy(msg({...h,modo:'sem'},true),'Lista da rodada copiada');return}
   case 'hopen':{if(S.cur){toast('Encerre a rodada atual antes');return}const k=S.hist.findIndex(h=>h.id===id);S.cur=S.hist.splice(k,1)[0];tab='rodada';save();break}
-  case 'hdel':if(!confirmBtn(el))return;S.hist=S.hist.filter(h=>h.id!==id);save();break;
+  case 'hdel':{if(!confirmBtn(el))return;const h=S.hist.find(h=>h.id===id);((h&&h.fotos)||[]).forEach(f=>fDel(f).catch(()=>{}));S.hist=S.hist.filter(h=>h.id!==id);save();break}
   case 'pixcopy':copy(S.pix.k,'Chave PIX copiada');return;
   case 'jogos':jv=null;jcot=null;jpi=0;$('#sheetIn').scrollTop=0;openJogos();return;
   case 'shut2':$('#sheet').hidden=true;render();return;
@@ -820,6 +858,12 @@ document.addEventListener('click',ev=>{
   case 'juse':{const L=LOT[lotKey(r.prods[jpi])],o=L&&planosL(L,jv!=null?jv:arrP(r,jpi))[i];if(!o)return;r.jg=r.jg||{};r.jg[jpi]=o.c.map(x=>({...x}));save();openJogos();toast('Jogos registrados');return}
   case 'jinc':case 'jdec':{const dz=+el.dataset.v,arr=jgs(r,jpi),x=arr.find(j=>j.d===dz);if(!x)return;x.q+=a==='jinc'?1:-1;if(x.q<=0)r.jg[jpi]=arr.filter(j=>j!==x);save();openJogos();return}
   case 'jadd':{const L=LOT[lotKey(r.prods[jpi])];if(!L)return;const sel=$('#jdSel'),dz=sel?+sel.value:L.min,arr=jgs(r,jpi),x=arr.find(j=>j.d===dz);if(x)x.q++;else arr.push({d:dz,q:1});save();openJogos();return}
+  case 'fver':abreFV(id);return;
+  case 'hfotos':abreFV(id);return;
+  case 'fclose':$('#fv').hidden=true;if(!$('#sheet').hidden&&$('#sheetIn').classList.contains('jgs'))openJogos();else render();return;
+  case 'fshare':{const fid=el.dataset.v;fGet(fid).then(async b=>{if(!b){toast('Foto não encontrada');return}const f=new File([b],'bilhete.jpg',{type:'image/jpeg'});
+      if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]})}catch(x){}}else{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='bilhete.jpg';a.click();toast('Foto baixada')}});return}
+  case 'fdel':{if(!confirmBtn(el))return;const fid=el.dataset.v,w=fotosDe(fvW);if(w){w.fotos=(w.fotos||[]).filter(x=>x!==fid);save()}fDel(fid).catch(()=>{});abreFV(fvW);toast('Foto apagada');return}
   case 'jcopy':copy(prestacao(r),'Prestação de contas copiada');return;
   case 'impTog':impOpen=!impOpen;break;
   case 'impGo':{const ls=$('#impTxt').value.split(/\n+/);let n=0;const vist=new Set();for(const l of ls){const nm=limpaNome(l);if(!nm||vist.has(low(nm)))continue;vist.add(low(nm));if(S.base.some(b=>low(b.name)===low(nm)))continue;S.base.push({id:uid(),name:nm,usual:1});n++}
