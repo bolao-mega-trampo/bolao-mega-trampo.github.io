@@ -275,6 +275,7 @@ let S,stored=true;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){stored=false}
 if(!S)S={cat:CAT0.map(c=>({id:uid(),...c})),base:SEED.map(n=>({id:uid(),name:n,usual:1})),cur:null,hist:[],seeded:true};
 if(!S.cat)S.cat=CAT0.map(c=>({id:uid(),...c}));
+if(S.tplV){const L=S.tplV.split('\n'),a=L.findIndex(l=>l.includes('{faltam}')),b=L.findIndex(l=>l.includes('Encerramento')&&l.includes('{hora}'));if(a>=0&&b>a){const x=L.splice(a,1)[0];if(a>0&&L[a-1]===''&&L[a]==='')L.splice(a,1);L.splice(L.findIndex(l=>l.includes('Encerramento')&&l.includes('{hora}'))+1,0,x);S.tplV=L.join('\n')}}
 if(S.tpl&&S.tpl.includes('*Chave PIX* (toque para copiar): {pix}'))S.tpl=S.tpl.replace('*Chave PIX* (toque para copiar): {pix}','*Chave PIX:* {pix}');
 let pform={n:'',s:'',c:'',id:null};
 const abc=(a,b)=>a.name.localeCompare(b.name,'pt-BR',{sensitivity:'base'});
@@ -314,7 +315,7 @@ function premio(v){
   return `R$ ${f(n)} ${n<2?'milhão':'milhões'}`;
 }
 const DEF_TPL='🍀 *Bolão {produtos}* 🍀\n💰 Prêmio estimado: *{premio}*\n📅 Sorteio: {semana} ({dia}), às 21h\n\n🚨 Arrecadação aberta! Cota: *{cota}*\n🎯 Estratégia: apostas com mais números, para aumentar as chances do grupo.\n⏰ Encerramento das cotas: {semana} ({dia}), às {hora}.\n\n💸 *Chave PIX:* {pix}\n\n✅ *Como participar:* envie o comprovante aqui no grupo e diga quantas cotas quer.\n📝 Não precisa copiar e colar a lista: eu confiro os comprovantes e posto a lista atualizada ao longo do dia. Todos que enviarem entram!\n\nBoa sorte a todos! 🙌🏻';
-const DEF_TPLV='🎆 *Bolão da Mega da Virada* 🎆\n💰 Prêmio estimado: *{premio}*, e não acumula!\n📅 Sorteio: sexta-feira, 1º de janeiro, às 11h (concurso 3100)\n⏳ {faltam}\n\n🚨 Arrecadação aberta! Cota: *{cota}*\n⏰ Encerramento das cotas: {semana} ({dia}), às {hora}.\n\n💸 *Chave PIX:* {pix}\n\n✅ *Como participar:* envie o comprovante aqui no grupo e diga quantas cotas quer.\n📝 Não precisa copiar e colar a lista: eu confiro os comprovantes e posto a lista atualizada ao longo dos dias.\n\nVamos fechar o ano com chave de ouro! 🥂🍀';
+const DEF_TPLV='🎆 *Bolão da Mega da Virada* 🎆\n💰 Prêmio estimado: *{premio}*, e não acumula!\n📅 Sorteio: sexta-feira, 1º de janeiro, às 11h (concurso 3100)\n\n🚨 Arrecadação aberta! Cota: *{cota}*\n⏰ Encerramento das cotas: {semana} ({dia}), às {hora}.\n⏳ {faltam}\n\n💸 *Chave PIX:* {pix}\n\n✅ *Como participar:* envie o comprovante aqui no grupo e diga quantas cotas quer.\n📝 Não precisa copiar e colar a lista: eu confiro os comprovantes e posto a lista atualizada ao longo dos dias.\n\nVamos fechar o ano com chave de ouro! 🥂🍀';
 let tplMode='n';
 const tplKey=()=>tplMode==='v'?'tplV':'tpl',tplDef=()=>tplMode==='v'?DEF_TPLV:DEF_TPL,curT=()=>S[tplKey()]||tplDef();
 function faltam(s){const [y,m,dd]=s.split('-').map(Number),a=new Date(y,m-1,dd),h=new Date();h.setHours(0,0,0,0);const n=Math.round((a-h)/864e5);
@@ -354,7 +355,7 @@ function vSheet(){
    <button data-act="hedit">✎ Editar texto do aviso</button>
    <div class="grid2"><button class="btn-main" data-act="copy">Copiar tudo</button><button data-act="copyList">Só a lista</button></div>${S.pix&&S.pix.k?'<button data-act="pixcopy" style="width:100%">💸 Só a chave PIX</button>':''}`;
 }
-const VERSAO_APP='v9';
+const VERSAO_APP='v10';
 let instEv=null;
 const standalone=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(x){return false}};
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e});
@@ -493,8 +494,8 @@ function vForm(){
   return `<section class="card"><h2 style="font-size:24px">${S.cur?'Editar rodada':'Nova rodada'}</h2>
   <p class="mute" style="margin:6px 0 10px">Escolha o(s) produto(s) com prêmio atrativo. Para criar ou apagar produtos, use a aba Cadastros.</p>
   <div class="chips">${S.cat.map((c,i)=>`<button class="chip" data-act="fprod" data-i="${i}" aria-pressed="${f.prods.some(p=>p.n===c.n)}">${c.n}</button>`).join('')}</div>
-  ${f.prods.length?`<p class="mute" style="margin:14px 0 0">Prêmio em milhões: digite só o número (100 = R$ 100 milhões). Se for quebrado, use vírgula: 7,5.</p>`:''}
-  ${f.prods.map((p,i)=>`<div class="pbox"><div class="ptit">${esc(p.n)}</div><div class="pr"><label class="f">Sigla<input data-f="c" data-i="${i}" value="${esc(p.c)}" maxlength="8" autocapitalize="off" autocomplete="off"></label><label class="f">Prêmio em milhões (opcional)<input data-f="premio" data-i="${i}" data-mi inputmode="decimal" value="${esc(String(p.premio||'').replace('.',','))}" placeholder="ex.: 100"></label></div>${f.prods.length>1?(i===0?`<label class="f" style="margin-top:8px">Valor da cota (R$) <span style="font-weight:400">— preenche os outros produtos</span><input data-f="cota" data-money inputmode="numeric" value="${esc(moneyFmt(f.cota))}" placeholder="0,00"></label>`:`<div class="pc"><label class="f" style="margin-top:8px">Valor da cota deste produto (R$)<input data-f="pcota" data-i="${i}" data-money inputmode="numeric" value="${esc(moneyFmt(p.cotaM?p.cota:f.cota))}" placeholder="0,00" ${p.cotaM?'':'disabled'}></label><label class="chk"><input type="checkbox" data-act="pchk" data-i="${i}" ${p.cotaM?'checked':''}> Editar valor da cota</label></div>`):''}</div>`).join('')}
+  ${f.prods.length?`<p class="mute" style="margin:14px 0 0">${f.virada?'Mega da Virada: prêmio em <b>bilhões</b> (1 = R$ 1 bilhão; 1,5 = R$ 1,5 bilhão). Outros produtos: em milhões.':'Prêmio em milhões: digite só o número (100 = R$ 100 milhões). Se for quebrado, use vírgula: 7,5.'}</p>`:''}
+  ${f.prods.map((p,i)=>`<div class="pbox"><div class="ptit">${esc(p.n)}</div><div class="pr"><label class="f">Sigla<input data-f="c" data-i="${i}" value="${esc(p.c)}" maxlength="8" autocapitalize="off" autocomplete="off"></label>${f.virada&&/mega/i.test(p.n)?`<label class="f">Prêmio em bilhões<input data-f="premioB" data-i="${i}" data-mi inputmode="decimal" value="${esc(p.premio?String(toNum(p.premio)/1000).replace('.',','):'')}" placeholder="ex.: 1 ou 1,5"></label>`:`<label class="f">Prêmio em milhões (opcional)<input data-f="premio" data-i="${i}" data-mi inputmode="decimal" value="${esc(String(p.premio||'').replace('.',','))}" placeholder="ex.: 100"></label>`}</div>${f.prods.length>1?(i===0?`<label class="f" style="margin-top:8px">Valor da cota (R$) <span style="font-weight:400">— preenche os outros produtos</span><input data-f="cota" data-money inputmode="numeric" value="${esc(moneyFmt(f.cota))}" placeholder="0,00"></label>`:`<div class="pc"><label class="f" style="margin-top:8px">Valor da cota deste produto (R$)<input data-f="pcota" data-i="${i}" data-money inputmode="numeric" value="${esc(moneyFmt(p.cotaM?p.cota:f.cota))}" placeholder="0,00" ${p.cotaM?'':'disabled'}></label><label class="chk"><input type="checkbox" data-act="pchk" data-i="${i}" ${p.cotaM?'checked':''}> Editar valor da cota</label></div>`):''}</div>`).join('')}
   <div class="grid2" style="margin-top:12px">${f.prods.length>1?'':`<label class="f">Valor da cota (R$)<input data-f="cota" data-money inputmode="numeric" value="${esc(moneyFmt(f.cota))}" placeholder="0,00"></label>`}<label class="f">Encerra às<input data-f="hora" type="time" value="${f.hora}"></label></div>
   <label class="f" style="margin-top:10px">Dia do encerramento<input data-f="prazo" type="date" value="${f.prazo}"></label>
   <button data-act="fvir" aria-pressed="${!!f.virada}" style="width:100%;margin-top:12px">${f.virada?'🎆 Mega da Virada: ligado':'🎆 É bolão da Mega da Virada?'}</button>${f.virada?'<p class="mute" style="margin:6px 0 0">Usa o aviso próprio da Virada (Cadastros → Texto). Cotas fecham em 30/12 (lotéricas podem fechar cedo no dia 31). Apostas na Caixa até 22h de 31/12; sorteio em 1º/1 às 11h.</p>':''}
@@ -764,6 +765,7 @@ function render(){
 function part(){
   if(tab!=='rodada'||!S.cur||form)return;
   $('#lista').innerHTML=vLista();
+  const oh=document.querySelector('.hero');if(oh){const tmp=document.createElement('div');tmp.innerHTML=vRodada();const nh=tmp.querySelector('.hero');if(nh)oh.replaceWith(nh)}
 }
 const ent=id=>S.cur.e.find(e=>e.id===id);
 const usual=n=>(S.base.find(b=>b.name===n)||{}).usual||1;
@@ -784,7 +786,7 @@ document.addEventListener('input',ev=>{
   if(t.dataset.pf){pform[t.dataset.pf]=t.value;return}
   if(t.hasAttribute('data-mi')){let v=t.value.replace(/\./g,',').replace(/[^\d,]/g,'');const k=v.indexOf(',');if(k>=0)v=v.slice(0,k+1)+v.slice(k+1).replace(/,/g,'').slice(0,2);v=v.replace(/^0+(?=\d)/,'');if(v.startsWith(','))v='0'+v;t.value=v}
   if(t.hasAttribute('data-money')){const d=t.value.replace(/\D/g,'').replace(/^0+/,'');t.value=d?(+d/100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):'';try{t.setSelectionRange(t.value.length,t.value.length)}catch(x){}}
-  if(t.dataset.f&&form){const f=t.dataset.f;if(f==='c'||f==='premio')form.prods[+t.dataset.i][f]=t.value;
+  if(t.dataset.f&&form){const f=t.dataset.f;if(f==='premioB'){const v=toNum(t.value);form.prods[+t.dataset.i].premio=v?String(Math.round(v*1000)):''}else if(f==='c'||f==='premio')form.prods[+t.dataset.i][f]=t.value;
     else if(f==='pcota'){const pp=form.prods[+t.dataset.i];pp.cota=toNum(t.value);pp.cotaM=true}
     else{form[f]=f==='cota'?toNum(t.value):t.value;if(f==='cota')form.prods.forEach((pp,i)=>{if(!pp.cotaM){pp.cota=form.cota;const x=document.querySelector(`[data-f=pcota][data-i="${i}"]`);if(x)x.value=moneyFmt(form.cota)}})}}
 });
