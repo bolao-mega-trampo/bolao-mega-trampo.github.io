@@ -363,7 +363,7 @@ function vSheet(){
    <pre class="msg" id="prevLista" style="${pm}">${esc(msg(r,true))}</pre>
    <button class="btn-main" data-act="copyList">📋 Copiar lista</button>`;
 }
-const VERSAO_APP='v13';
+const VERSAO_APP='v14';
 let instEv=null;
 const standalone=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(x){return false}};
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e});
@@ -717,7 +717,7 @@ function vBase(){
    <div class="seg" style="grid-template-columns:1fr 1fr;margin-bottom:10px"><button data-act="tmode" data-v="n" aria-pressed="${tplMode==='n'}">Aviso normal</button><button data-act="tmode" data-v="v" aria-pressed="${tplMode==='v'}">🎆 Mega da Virada</button></div>
    <div class="tw"><div class="hl" id="tplHl" aria-hidden="true">${hlTpl(curT())}</div><textarea id="tplTxt" spellcheck="false">${esc(curT())}</textarea></div>
    <h3 style="font-size:17px;margin-top:14px">Como fica</h3><pre class="msg" id="tplPrev">${esc(tplPreview(curT()))}</pre>
-   <div class="grid2" style="margin-top:10px"><button class="btn-main" data-act="tsave">Salvar texto padrão</button><button data-act="treset">Restaurar original</button></div></section>
+   <button class="btn-main" data-act="tsave" style="width:100%;margin-top:10px">Salvar texto padrão</button><p class="mute" style="margin:6px 0 0">Este é o texto base de toda rodada nova. Para ajustar só uma rodada, use ✎ Editar aviso na Prévia.</p></section>
    <section class="card" style="margin-top:22px"><h2 style="font-size:22px">Total no fim da lista</h2><p class="mute" style="margin:6px 0 10px">Acrescenta no fim da lista copiada uma linha com as cotas pagas e o valor, por exemplo: <b>26 cotas · R$ 390,00 (26 × R$ 15)</b>. Conta só quem está com ✅.</p>
    <button data-act="totTog" aria-pressed="${S.totLinha!==false}" style="width:100%">${S.totLinha!==false?'✅ Ligado — toque para desligar':'Desligado — toque para ligar'}</button></section>`;
   return seg+`<section class="card"><h2 style="font-size:24px">Lista fixa</h2><p class="mute" style="margin:6px 0 10px">Em ordem alfabética. Toda rodada nova começa com esses nomes, cada um com 1 cota.</p>
