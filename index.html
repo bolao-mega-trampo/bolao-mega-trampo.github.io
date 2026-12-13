@@ -343,7 +343,7 @@ function msg(r,onlyList){
     L.push(!e.ok&&r.modo==='x'?`${p2(i)} - ❌❌❌❌`:`${p2(i)} - ${e.name}-${nota(e.q,r.prods)}${e.ok?'✅':''}`);
   }
   const fim=S.totLinha===false?'':totLinha(r);
-  return (onlyList?'':head(r).trim()+'\n\nParticipantes:\n\n')+L.join('\n')+(fim?'\n\n'+fim:'');
+  return (onlyList?'':head(r).trim()+'\n\n')+'*Participantes:*\n\n'+L.join('\n')+(fim?'\n\n'+fim:'');
 }
 let editHead=false;
 function vSheet(){
@@ -363,7 +363,7 @@ function vSheet(){
    <pre class="msg" id="prevLista" style="${pm}">${esc(msg(r,true))}</pre>
    <button class="btn-main" data-act="copyList">📋 Copiar lista</button>`;
 }
-const VERSAO_APP='v12';
+const VERSAO_APP='v13';
 let instEv=null;
 const standalone=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(x){return false}};
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e});
@@ -525,7 +525,7 @@ function vRodada(){
    <div>${r.prods.map((p,i)=>`<div class="pp"><span>${esc(p.s)}${difere(r)?` <span class="mute">· ${brl(cotaOf(r,i))}</span>`:''}</span><b>${t[i]} cota${t[i]===1?'':'s'}</b></div>`).join('')}</div></div>
    <div class="bar"><i style="width:${pct}%"></i></div>
    <p class="mute" style="margin:6px 0 0">${pagos} de ${r.e.length} já pagaram · ${difere(r)?'cotas diferentes por produto':'cota '+brl(cotaOf(r,0))}</p>
-   <div class="row" style="margin-top:12px"><button data-act="edit">Editar rodada</button><button data-act="jogos">🎯 Jogos</button><button class="btn-volt" data-act="close">Encerrar rodada</button></div>
+   <div class="row" style="margin-top:12px"><button data-act="edit">Editar rodada</button><button data-act="jogos">🎯 Jogos</button><button class="btn-volt" data-act="close">Encerrar rodada</button><button class="btn-danger" data-act="fdisc">🗑 Descartar</button></div>
   </section>
   <section class="card"><h3 style="font-size:18px">Quem não pagou aparece como</h3>
    <div class="seg" style="margin-top:10px">${[['sem','Nome sem ✅'],['x','❌❌❌❌'],['ocultar','Some da lista']].map(([v,l])=>`<button data-act="modo" data-v="${v}" aria-pressed="${r.modo===v}">${l}</button>`).join('')}</div>
