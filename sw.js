@@ -1,10 +1,11 @@
 // Bolão Mega Sena (Bolão 💰) — service worker
 // Ao publicar uma versão nova, troque o número abaixo (v1 → v2 ...).
-const VERSAO = 'bolao-dinheiro-v14';
+const VERSAO = 'bolao-dinheiro-v15';
 const ARQUIVOS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './favicon-32.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSAO).then(c => c.addAll(ARQUIVOS)).then(() => self.skipWaiting()));
+  // Cada arquivo é guardado separado: se um falhar (rede ruim), o resto instala mesmo assim
+  e.waitUntil(caches.open(VERSAO).then(c => Promise.all(ARQUIVOS.map(u => c.add(u).catch(() => {})))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {

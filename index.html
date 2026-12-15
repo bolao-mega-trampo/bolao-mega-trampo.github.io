@@ -131,7 +131,7 @@ label.f input{margin-top:4px;color:var(--ink)}
 .seg button[aria-pressed=true]{background:var(--pri2);border-color:var(--pri);color:var(--pri)}
 </style>
 <main class="wrap" id="app"></main>
-<footer class="rod">Bolão 💰 <span id="ver"></span> - by Thiago</footer>
+<footer class="rod">Bolão 💰 <span id="ver"></span> - by Thiago<br><button id="swst" data-act="swinfo" style="border:0;background:none;min-height:32px;padding:4px 8px;font-size:13px;color:inherit;opacity:.85"></button></footer>
 
 <style>
 .list{margin-top:10px;border:1px solid var(--line);box-shadow:var(--sh);border-radius:20px;background:var(--card);overflow:hidden}
@@ -363,13 +363,35 @@ function vSheet(){
    <pre class="msg" id="prevLista" style="${pm}">${esc(msg(r,true))}</pre>
    <button class="btn-main" data-act="copyList">📋 Copiar lista</button>`;
 }
-const VERSAO_APP='v14';
+const VERSAO_APP='v15';
 let instEv=null;
 const standalone=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(x){return false}};
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e});
 window.addEventListener('appinstalled',()=>{const b=$('[data-act=inst]');if(b)b.hidden=true});
 if(standalone()){const b=$('[data-act=inst]');if(b)b.hidden=true}
-try{if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')&&window.top===window)navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(x){}
+/* v15: service worker com diagnóstico e reparo automático */
+const SWK='bolao-dinheiro-swlog';
+function swLog(m){try{localStorage.setItem(SWK,new Date().toLocaleString('pt-BR')+' — '+m)}catch(x){}}
+function swStatus(){const el=document.getElementById('swst');if(!el)return;const ok=!!(navigator.serviceWorker&&navigator.serviceWorker.controller);el.textContent=ok?'📶 Offline e compartilhar: ✅':'⚠️ Offline e compartilhar indisponíveis — toque aqui';el.dataset.ok=ok?'1':'0'}
+async function swInit(){
+  swStatus();
+  try{
+    if(!('serviceWorker' in navigator)){swLog('este navegador não tem service worker');return swStatus()}
+    if(!(location.protocol==='https:'||location.hostname==='localhost')||window.top!==window)return swStatus();
+    navigator.serviceWorker.addEventListener('controllerchange',swStatus);
+    const r=await navigator.serviceWorker.register('sw.js',{updateViaCache:'none'});
+    const w=r.installing||r.waiting;
+    if(w)w.addEventListener('statechange',()=>{if(w.state==='redundant')swLog('a instalação do service worker falhou');swStatus()});
+    const pronto=await Promise.race([navigator.serviceWorker.ready.then(()=>true),new Promise(ok=>setTimeout(()=>ok(false),15000))]);
+    if(!pronto){swLog('o service worker não ficou pronto em 15 s (internet lenta ou bloqueio)');return swStatus()}
+    if(!navigator.serviceWorker.controller){
+      if(!sessionStorage.getItem('bolao-dinheiro-swr')){sessionStorage.setItem('bolao-dinheiro-swr','1');swLog('acabou de ativar; recarreguei o app para ele assumir');location.reload();return}
+      swLog('ativo, mas não assumiu esta página');
+    }else{try{localStorage.removeItem(SWK)}catch(x){}}
+  }catch(e){swLog('erro ao registrar: '+((e&&e.message)||e))}
+  swStatus();
+}
+swInit();
 const TOUR=[
  {t:'Bem-vindo! 💰',x:'Este app organiza as rodadas do bolão e monta a lista pronta para o WhatsApp. Em 1 minuto eu mostro o principal.'},
  {s:'.hbtns',t:'Botões do topo',x:'? abre este passo a passo de novo. 📲 coloca o app na tela inicial do celular, como um aplicativo (depois de instalado, esse botão some). 🌙 alterna entre tema claro e escuro.'},
@@ -834,6 +856,9 @@ document.addEventListener('click',ev=>{
     if(r){const old=r.prods;r.e.forEach(e=>{e.q=form.prods.map(p=>{const j=old.findIndex(o=>o.n===p.n);return j>=0?e.q[j]:(e.ok?0:1)})});Object.assign(r,{prods:form.prods,cota:form.cota,prazo:form.prazo,hora:form.hora,virada:form.prods.some(isV)})}
     else S.cur={id:uid(),prods:form.prods,cota:form.cota,prazo:form.prazo,hora:form.hora,virada:form.prods.some(isV),modo:'sem',out:[],e:S.base.map(b=>({id:uid(),name:b.name,q:form.prods.map(()=>1),ok:false}))};
     form=null;save();toast('Rodada pronta');break}
+  case 'swinfo':{const ok=navigator.serviceWorker&&navigator.serviceWorker.controller;let m='';try{m=localStorage.getItem(SWK)||''}catch(x){}
+    toast(ok?'Tudo certo: o app funciona sem internet e recebe comprovantes pelo Compartilhar.':(m?'Motivo: '+m+'. Abra o app com internet e espere uns segundos.':'Ainda não instalado. Abra o app com internet e espere uns segundos; se continuar, me mande um print desta mensagem.'));
+    clearTimeout(toast.t);toast.t=setTimeout(()=>$('#toast').classList.remove('on'),9000);if(!ok)swInit();return}
   case 'fcancel':form=null;break;
   case 'fdisc':{if(!confirmBtn(el))return;((S.cur&&S.cur.fotos)||[]).forEach(f=>fDel(f).catch(()=>{}));S.cur=null;form=null;open=null;save();toast('Rodada descartada');window.scrollTo({top:0});break}
   case 'edit':form={prods:r.prods.map((p,i)=>({...p,cota:cotaOf(r,i),cotaM:i>0&&cotaOf(r,i)!==cotaOf(r,0)})),cota:cotaOf(r,0),prazo:r.prazo,hora:r.hora};if(r.virada&&!form.prods.some(isV)){const vc=S.cat.find(isV),mp=form.prods.find(p=>/mega/i.test(p.n));if(vc&&mp)Object.assign(mp,{n:vc.n,s:vc.s,c:vc.c})}break;
