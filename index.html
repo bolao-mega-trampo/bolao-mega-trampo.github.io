@@ -363,7 +363,7 @@ function vSheet(){
    <pre class="msg" id="prevLista" style="${pm}">${esc(msg(r,true))}</pre>
    <button class="btn-main" data-act="copyList">📋 Copiar lista</button>`;
 }
-const VERSAO_APP='v16';
+const VERSAO_APP='v17';
 let instEv=null;
 const standalone=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(x){return false}};
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e});
@@ -488,7 +488,7 @@ function cotasDe(r,v){if(!(v>0))return null;const s=umCada(r);const n=v/s;if(Mat
   if(r.prods.length===1)return null;return null}
 function vComp(){const r=S.cur,L=C.lido||{},e=C.esc?r.e.find(x=>x.name===C.esc):null,q=cotasDe(r,L.valor);
   const qtxt=q?`${nota(q,r.prods)} · ${brl(q.reduce((a,n,i)=>a+n*cotaOf(r,i),0))}`:'';
-  const lista=r.e.filter(x=>!C.busca||chaveNome(x.name).includes(chaveNome(C.busca))).sort((a,b)=>(a.ok-b.ok)||abc(a,b));
+  const nb=(C.busca||'').trim().replace(/\s+/g,' '),lista=r.e.filter(x=>!C.busca||chaveNome(x.name).includes(chaveNome(C.busca))).sort((a,b)=>(a.ok-b.ok)||abc(a,b));
   $('#cbody').innerHTML=`<div class="cres">
     ${L.erro?`<p style="margin:0">Não consegui ler este arquivo. Escolha a pessoa na lista abaixo.</p>`:`<div class="pp" style="border:0"><span>Pagador</span><b>${esc(L.pagador||'não encontrado')}</b></div><div class="pp" style="border:0"><span>Valor</span><b>${L.valor?brl(L.valor):'não encontrado'}</b></div>`}
     ${e?`<div style="margin-top:8px"><span class="mute">Participante</span><br><b class="v">${esc(e.name)}</b> ${q?`<span class="mute">→ ${qtxt}</span>`:`<span class="mute">→ ajuste as cotas depois</span>`}
@@ -499,7 +499,8 @@ function vComp(){const r=S.cur,L=C.lido||{},e=C.esc?r.e.find(x=>x.name===C.esc):
   </div>
   ${e?`<div class="grid2"><button class="btn-main" data-act="cok">${q?(e.ok?'Atualizar ✅':'Confirmar ✅'):'Ajustar cotas'}</button><button data-act="ctroca">Outra pessoa</button></div>`:''}
   ${e&&!C.troca?'':`<input id="cbusca" placeholder="Buscar participante" value="${esc(C.busca)}" autocomplete="off">
-  <div class="cpick">${lista.map(x=>`<button data-act="cesc" data-v="${esc(x.name)}" class="${C.cand.includes(x.name)?'on':''}"><span>${esc(x.name)}</span><span class="mute">${x.ok?'✅ pago':C.cand.includes(x.name)?'sugestão':''}</span></button>`).join('')||`<p class="mute" style="padding:10px;margin:0">Ninguém com esse nome na rodada.</p>`}</div>`}`;
+  <div class="cpick">${lista.map(x=>`<button data-act="cesc" data-v="${esc(x.name)}" class="${C.cand.includes(x.name)?'on':''}"><span>${esc(x.name)}</span><span class="mute">${x.ok?'✅ pago':C.cand.includes(x.name)?'sugestão':''}</span></button>`).join('')||`<p class="mute" style="padding:10px;margin:0">Ninguém com esse nome na rodada.</p>`}</div>
+  ${nb.length>=2&&!r.e.some(x=>chaveNome(x.name)===chaveNome(nb))?`<button class="btn-main" data-act="cadd" style="margin-top:8px">➕ Adicionar “${esc(nb)}” à rodada</button>`:''}`}`;
 }
 function cConfirma(){const r=S.cur,L=C.lido||{},e=r.e.find(x=>x.name===C.esc);if(!e)return;
   if(L.pagador&&(C.manual||!C.certeza)){S.alias=S.alias||{};const k=chaveNome(L.pagador);if(k&&k!==chaveNome(e.name))S.alias[k]=e.name}
@@ -870,6 +871,9 @@ document.addEventListener('click',ev=>{
   case 'lercomp':$('#compFile').value='';$('#compFile').click();return;
   case 'cshut':if(el.id==='compS'&&ev.target!==el)return;$('#compS').hidden=true;C=null;return;
   case 'cesc':C.esc=el.dataset.v;C.troca=false;C.manual=true;C.lembrado=false;vComp();return;
+  case 'cadd':{const r=S.cur,nb=(C.busca||'').trim().replace(/\s+/g,' ');if(nb.length<2)return;const b=S.base.find(x=>low(x.name)===low(nb)),n=b?b.name:nb;
+    if(!r.e.some(x=>low(x.name)===low(n))){if(r.out)r.out=r.out.filter(x=>x!==low(n));r.e.push({id:uid(),name:n,q:r.prods.map(()=>1),ok:false});if(!b)S.base.push({id:uid(),name:n,usual:1});ordena();save();part()}
+    C.esc=n;C.troca=false;C.manual=true;C.lembrado=false;C.busca='';vComp();toast(b?`${n} entrou na rodada`:`${n} entrou na rodada e na lista fixa`);return}
   case 'ctroca':C.troca=true;vComp();setTimeout(()=>{const b=$('#cbusca');if(b)b.focus()},50);return;
   case 'cok':cConfirma();return;
   case 'qunpay':{const e=ent(id);e.ok=false;if(!e.q.some(Boolean))e.q=r.prods.map(()=>1);save();part();toast(`${e.name} voltou para pendente`);return}

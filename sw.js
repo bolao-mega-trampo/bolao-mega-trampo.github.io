@@ -1,6 +1,6 @@
 // Bolão Mega Sena (Bolão 💰) — service worker
 // Ao publicar uma versão nova, troque o número abaixo (v1 → v2 ...).
-const VERSAO = 'bolao-dinheiro-v16';
+const VERSAO = 'bolao-dinheiro-v17';
 const FONTES = 'bolao-dinheiro-fontes'; // fontes do Google: não são apagadas a cada versão
 const ARQUIVOS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './favicon-32.png'];
 
