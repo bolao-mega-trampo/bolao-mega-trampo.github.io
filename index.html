@@ -365,7 +365,7 @@ function vSheet(){
    <pre class="msg" id="prevLista" style="${pm}">${esc(msg(r,true))}</pre>
    <button class="btn-main" data-act="copyList">📋 Copiar lista</button>`;
 }
-const VERSAO_APP='v18';
+const VERSAO_APP='v19';
 let instEv=null;
 const standalone=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(x){return false}};
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e});
@@ -453,11 +453,13 @@ function casar(pg,nomes){const p=chaveNome(pg);if(!p)return{nomes:[],certeza:fal
 const carregar=src=>new Promise((ok,er)=>{if(document.querySelector(`script[src="${src}"]`))return ok();const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>er(new Error('Não consegui carregar '+src));document.head.appendChild(s)});
 let C=null;
 function cStatus(msg,pct){const el=$('#cst');if(el)el.textContent=msg;const b=$('#cbar');if(b)b.style.width=(pct||0)+'%'}
-async function ocr(img){cStatus('Preparando o leitor de imagem (na 1ª vez baixa uns 6 MB)…',5);
+async function ocr(img,bil){cStatus('Preparando o leitor de imagem (na 1ª vez baixa uns 6 MB)…',5);
   await carregar('lib/tesseract.min.js');
   const w=await Tesseract.createWorker('por',1,{workerPath:'lib/worker.min.js',corePath:'lib/',langPath:'lib/lang',workerBlobURL:false,
     logger:m=>{if(m.status==='recognizing text')cStatus('Lendo a imagem…',30+Math.round(m.progress*70));else if(/load/.test(m.status))cStatus('Preparando o leitor…',5+Math.round((m.progress||0)*25))}});
-  const r=await w.recognize(img);await w.terminate();return r.data.text}
+  if(bil){await w.setParameters({tessedit_pageseg_mode:'6'});img=await limpaBil(img)}const r=await w.recognize(img);await w.terminate();return r.data.text}
+/* v19: bilhete térmico — tira a marca d'água azul (canal vermelho) e amplia */
+async function limpaBil(b){const im=await createImageBitmap(b),k=Math.min(2.5,Math.max(1,1800/im.width)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);const x=c.getContext('2d');x.drawImage(im,0,0,c.width,c.height);const d=x.getImageData(0,0,c.width,c.height),p=d.data;for(let i=0;i<p.length;i+=4){const v=p[i]<110?0:255;p[i]=p[i+1]=p[i+2]=v}x.putImageData(d,0,0);return await new Promise(r=>c.toBlob(r,'image/png'))}
 async function abrirComprovante(blob,nome){
   if(!S.cur){toast('Abra uma rodada antes de ler comprovantes');return}
   tab='rodada';form=null;render();
@@ -692,7 +694,7 @@ function vFV(){const r=fotosDe(fvW),fs=(r&&r.fotos)||[];
   return `<div class="fvb"><div class="row" style="justify-content:space-between"><h3 style="font-size:20px;color:#fff">🧾 ${r?esc(dm(r.prazo)+' · '+r.prods.map(p=>p.s).join(' & ')):''}</h3><button data-act="fclose" aria-label="Fechar">✕</button></div>
    ${fs.map(f=>`<figure><img data-foto="${f}" alt="Foto do bilhete"><div class="grid2"><button class="btn-main" data-act="fshare" data-v="${f}">Compartilhar</button><button class="btn-danger" data-act="fdel" data-v="${f}">Apagar</button></div></figure>`).join('')||'<p style="color:#fff">Sem fotos.</p>'}</div>`}
 function abreFV(w){fvW=w;let o=$('#fv');if(!o){o=document.createElement('div');o.id='fv';document.body.appendChild(o)}o.innerHTML=vFV();o.hidden=false;carregaFotos()}
-const openJogos=()=>{const s=$('#sheetIn'),y=s.scrollTop;s.classList.add('jgs');s.innerHTML=vJogos();$('#sheet').hidden=false;s.scrollTop=y;carregaFotos()};
+const openJogos=()=>{shMode='jogos';const s=$('#sheetIn'),y=s.scrollTop;s.classList.add('jgs');s.innerHTML=vJogos();$('#sheet').hidden=false;s.scrollTop=y;carregaFotos()};
 
 /* ---------- v18: conferir resultado ---------- */
 const CF={mega:{s:6,max:60,mn:6,mx:20,f:{4:'quadra',5:'quina',6:'sena'}},quina:{s:5,max:80,mn:5,mx:15,f:{2:'duque',3:'terno',4:'quadra',5:'quina'}},
@@ -703,9 +705,10 @@ const d2=n=>String(n).padStart(2,'0');
 function cfNums(t,max){return [...new Set((String(t||'').match(/\d{1,2}/g)||[]).map(Number).filter(n=>n>=1&&n<=max))].sort((a,b)=>a-b)}
 function cfLer(txt,k){const R=CF[k],out=[];let buf=[];
   const flush=()=>{if(buf.length>=R.mn&&buf.length<=R.mx)out.push(buf.map(d2).join(' '));buf=[]};
-  String(txt).split(/\n/).forEach(l=>{const c=l.replace(/(?<=\d)[oOQ]|[oOQ](?=\d)/g,'0').replace(/(?<=\d)[lI|]|[lI|](?=\d)/g,'1').replace(/\d+[\/:.,]\d+/g,' ').replace(/r\$\s*\S+/gi,' ').replace(/(?<!\d)(?:\d\d){2,3}(?!\d)/g,m=>m.match(/\d\d/g).join(' '));
-    const t=(c.match(/(?<!\d)\d{2}(?!\d)/g)||[]).map(Number);
-    let ok=t.length>=3&&t.every((n,i)=>n>=1&&n<=R.max&&(i===0||n>t[i-1]));
+  String(txt).split(/\n/).forEach(l=>{if(/\d{7,}|[A-F0-9]{4}-[A-F0-9]{6,}|hora|conc|terminal|lot[eé]rico/i.test(l))l=l.replace(/\S*\d{7,}\S*|hora.*$|conc.*$|terminal.*$|lot[eé]rico.*$/gi,' ');const c=l.replace(/[@ØøOoQD](?=\d)|(?<=\d)[@ØøOoQD]/g,'0').replace(/(?<![A-Za-z])B(?=\d)/g,'0').replace(/(?<=\d)[lI|]|[lI|](?=\d)/g,'1').replace(/\d+[\/:.,]\d+/g,' ').replace(/r\$\s*\S+/gi,' ').replace(/(?<!\d)(?:\d\d){2,3}(?!\d)/g,m=>m.match(/\d\d/g).join(' '));
+    const a=(c.match(/(?<!\d)\d{2}(?!\d)/g)||[]).map(Number).filter(n=>n>=1&&n<=R.max);let t=[],cur=[];
+    a.forEach(n=>{if(cur.length&&n<=cur[cur.length-1]){if(cur.length>t.length)t=cur;cur=[]}cur.push(n)});if(cur.length>t.length)t=cur;
+    let ok=t.length>=3;
     if(!ok){flush();return}
     if(buf.length&&t[0]>buf[buf.length-1]&&buf.length<R.mn)buf=buf.concat(t);else{flush();buf=t}
     if(buf.length>=R.mx)flush()});
@@ -735,18 +738,18 @@ function vConf(){const {w,p,k,R,c}=cfDados();if(!w)return '';
    <label class="f">Dezenas sorteadas (${R.s})<input id="cfDez" inputmode="numeric" autocomplete="off" value="${esc(c.dez)}" placeholder="${k==='mega'?'ex.: 05 15 35 49 54 59':'números separados por espaço'}"></label>
    ${k==='dupla'?'<p class="mute" style="margin:0">Dupla Sena: confira um sorteio de cada vez.</p>':''}
    <div id="cfRes">${cfResumo()}</div>
-   ${nf?`<button class="btnlike" data-act="cfler">📷 Ler jogos da${nf>1?'s '+nf+' fotos':' foto'}</button>`:'<p class="mute" style="margin:0">Esta rodada não tem foto do bilhete. Adicione os jogos à mão.</p>'}
+   ${nf?`<div class="fts">${w.fotos.map(f=>`<button data-act="fver" data-id="${esc(String(cfW))}" class="ft" aria-label="Ver foto"><img data-foto="${f}" alt="Foto do bilhete"></button>`).join('')}</div><p class="mute" style="margin:0">Toque na foto para ampliar e digite os números de cada jogo em <b>+ Adicionar jogo</b>.</p><button class="btnlike" data-act="cfler">📷 Tentar ler as fotos (pode errar)</button>`:'<p class="mute" style="margin:0">Esta rodada não tem foto do bilhete. Adicione os jogos à mão.</p>'}
    <p class="mute" id="cfSt" style="margin:0">${cfSt}</p>
    <h3 style="font-size:17px;margin:4px 0 0">Jogos (${c.jogos.length})</h3>
    <div>${c.jogos.map((j,i)=>`<div class="cfj"><div class="row"><span class="mute" style="white-space:nowrap">Jogo ${i+1}</span><input data-cfj="${i}" inputmode="numeric" autocomplete="off" value="${esc(j)}"><button data-act="cfdel" data-i="${i}" aria-label="Apagar jogo">🗑</button></div><div class="cfb" id="cfb${i}">${cfBolas(j,i)}</div></div>`).join('')||'<p class="mute" style="margin:0">Nenhum jogo registrado.</p>'}</div>
    <button class="btnlike" data-act="cfadd">+ Adicionar jogo</button>
-   ${nf?'<p class="mute" style="margin:0">A leitura da foto pode errar um número: confira cada jogo com o bilhete. As fotos ficam na rodada (🧾).</p>':''}
    <button class="btn-main" data-act="cfcopy">Copiar conferência</button>`}
-const openConf=()=>{const s=$('#sheetIn'),y=s.scrollTop;s.classList.add('jgs');s.innerHTML=vConf();$('#sheet').hidden=false;s.scrollTop=y};
+let shMode='';
+const openConf=()=>{shMode='conf';const s=$('#sheetIn'),y=s.scrollTop;s.classList.add('jgs');s.innerHTML=vConf();$('#sheet').hidden=false;s.scrollTop=y;carregaFotos()};
 async function cfLerFotos(){const {w,k,R,c}=cfDados();if(!R)return;const fs=w.fotos||[];let novos=0;
   for(let i=0;i<fs.length;i++){cfSt=`Lendo a foto ${i+1} de ${fs.length}…`;const st=$('#cfSt');if(st)st.textContent=cfSt;
-    try{const b=await fGet(fs[i]);if(!b)continue;const t=await ocr(b);cfLer(t,k).forEach(j=>{if(!c.jogos.includes(j)){c.jogos.push(j);novos++}})}catch(x){}}
-  cfSt=novos?`${novos} jogo${novos>1?'s':''} encontrado${novos>1?'s':''}. Confira com o bilhete.`:'Não consegui achar jogos nas fotos. Adicione à mão.';save();openConf()}
+    try{const b=await fGet(fs[i]);if(!b)continue;const t=await ocr(b,1);cfLer(t,k).forEach(j=>{if(!c.jogos.includes(j)){c.jogos.push(j);novos++}})}catch(x){}}
+  cfSt=novos?`${novos} jogo${novos>1?'s':''} encontrado${novos>1?'s':''}. A leitura de bilhete térmico erra bastante: confira número por número.`:'Não consegui achar jogos nas fotos. Adicione à mão.';save();openConf()}
 
 /* ---------- v5: importar nomes ---------- */
 function limpaNome(l){
@@ -989,7 +992,7 @@ document.addEventListener('click',ev=>{
   case 'jadd':{const L=LOT[lotKey(r.prods[jpi])];if(!L)return;const sel=$('#jdSel'),k=sel?sel.value:okey(L.opts[0]),o=L.opts.find(o=>okey(o)===k)||L.opts[0],arr=jgs(r,jpi),x=arr.find(j=>okey(optOf(L,j))===k);if(x)x.q++;else arr.push({d:o.d,t:o.t,q:1});save();openJogos();return}
   case 'fver':abreFV(id);return;
   case 'hfotos':abreFV(id);return;
-  case 'fclose':$('#fv').hidden=true;if(!$('#sheet').hidden&&$('#sheetIn').classList.contains('jgs'))openJogos();else render();return;
+  case 'fclose':$('#fv').hidden=true;if(!$('#sheet').hidden&&$('#sheetIn').classList.contains('jgs'))(shMode==='conf'?openConf:openJogos)();else render();return;
   case 'fshare':{const fid=el.dataset.v;fGet(fid).then(async b=>{if(!b){toast('Foto não encontrada');return}const f=new File([b],'bilhete.jpg',{type:'image/jpeg'});
       if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]})}catch(x){}}else{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='bilhete.jpg';a.click();toast('Foto baixada')}});return}
   case 'fdel':{if(!confirmBtn(el))return;const fid=el.dataset.v,w=fotosDe(fvW);if(w){w.fotos=(w.fotos||[]).filter(x=>x!==fid);save()}fDel(fid).catch(()=>{});abreFV(fvW);toast('Foto apagada');return}
