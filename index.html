@@ -42,6 +42,8 @@ input,textarea,select{font-size:16px;min-height:44px;border:1px solid var(--line
 .jr .ctl{display:flex;align-items:center;gap:6px}.jr .ctl button{width:40px;min-height:40px;padding:0}
 .kv{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .fts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.ft{padding:0;min-height:0;aspect-ratio:3/4;overflow:hidden;border-radius:12px}.ft img{width:100%;height:100%;object-fit:cover;display:block}
+.cfj{display:grid;gap:6px;padding:10px 0;border-bottom:1px solid var(--line)}.cfj .row{display:flex;gap:8px;align-items:center}.cfj input{flex:1;min-width:0}
+.cfb{display:flex;flex-wrap:wrap;gap:5px;align-items:center}.cfb i{font-style:normal;display:inline-grid;place-items:center;width:32px;height:32px;border-radius:50%;border:1px solid var(--line);font-weight:700;font-size:14px}.cfb i.h{background:var(--fill);border-color:var(--fill);color:#fff}.cfb b{margin-left:4px}.cfb .pz{color:var(--pri)}
 .btnlike{display:flex;align-items:center;justify-content:center;min-height:44px;border:1px solid var(--line);border-radius:12px;font-weight:600;cursor:pointer}
 #fv{position:fixed;inset:0;z-index:60;background:#0b0c0ef2;overflow-y:auto}#fv[hidden]{display:none}.fvb{max-width:640px;margin:0 auto;padding:16px;display:grid;gap:14px}
 #fv figure{margin:0;display:grid;gap:8px}#fv figure img{width:100%;border-radius:12px;background:#222}#fv button[data-act=fclose]{background:#ffffff1a;color:#fff;border-color:#ffffff33}
@@ -363,7 +365,7 @@ function vSheet(){
    <pre class="msg" id="prevLista" style="${pm}">${esc(msg(r,true))}</pre>
    <button class="btn-main" data-act="copyList">📋 Copiar lista</button>`;
 }
-const VERSAO_APP='v17';
+const VERSAO_APP='v18';
 let instEv=null;
 const standalone=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(x){return false}};
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e});
@@ -692,6 +694,60 @@ function vFV(){const r=fotosDe(fvW),fs=(r&&r.fotos)||[];
 function abreFV(w){fvW=w;let o=$('#fv');if(!o){o=document.createElement('div');o.id='fv';document.body.appendChild(o)}o.innerHTML=vFV();o.hidden=false;carregaFotos()}
 const openJogos=()=>{const s=$('#sheetIn'),y=s.scrollTop;s.classList.add('jgs');s.innerHTML=vJogos();$('#sheet').hidden=false;s.scrollTop=y;carregaFotos()};
 
+/* ---------- v18: conferir resultado ---------- */
+const CF={mega:{s:6,max:60,mn:6,mx:20,f:{4:'quadra',5:'quina',6:'sena'}},quina:{s:5,max:80,mn:5,mx:15,f:{2:'duque',3:'terno',4:'quadra',5:'quina'}},
+ lotofacil:{s:15,max:25,mn:15,mx:20,f:{11:'11 acertos',12:'12 acertos',13:'13 acertos',14:'14 acertos',15:'15 acertos'}},dupla:{s:6,max:50,mn:6,mx:15,f:{3:'terno',4:'quadra',5:'quina',6:'sena'}},
+ dds:{s:7,max:31,mn:7,mx:15,f:{4:'4 acertos',5:'5 acertos',6:'6 acertos',7:'7 acertos'}},timemania:{s:7,max:80,mn:10,mx:10,f:{3:'3 acertos',4:'4 acertos',5:'5 acertos',6:'6 acertos',7:'7 acertos'}}};
+let cfW=null,cfP=0,cfSt='';
+const d2=n=>String(n).padStart(2,'0');
+function cfNums(t,max){return [...new Set((String(t||'').match(/\d{1,2}/g)||[]).map(Number).filter(n=>n>=1&&n<=max))].sort((a,b)=>a-b)}
+function cfLer(txt,k){const R=CF[k],out=[];let buf=[];
+  const flush=()=>{if(buf.length>=R.mn&&buf.length<=R.mx)out.push(buf.map(d2).join(' '));buf=[]};
+  String(txt).split(/\n/).forEach(l=>{const c=l.replace(/(?<=\d)[oOQ]|[oOQ](?=\d)/g,'0').replace(/(?<=\d)[lI|]|[lI|](?=\d)/g,'1').replace(/\d+[\/:.,]\d+/g,' ').replace(/r\$\s*\S+/gi,' ').replace(/(?<!\d)(?:\d\d){2,3}(?!\d)/g,m=>m.match(/\d\d/g).join(' '));
+    const t=(c.match(/(?<!\d)\d{2}(?!\d)/g)||[]).map(Number);
+    let ok=t.length>=3&&t.every((n,i)=>n>=1&&n<=R.max&&(i===0||n>t[i-1]));
+    if(!ok){flush();return}
+    if(buf.length&&t[0]>buf[buf.length-1]&&buf.length<R.mn)buf=buf.concat(t);else{flush();buf=t}
+    if(buf.length>=R.mx)flush()});
+  flush();return out}
+function cfDados(){const w=fotosDe(cfW);if(!w)return {};if(cfP>=w.prods.length)cfP=0;const p=w.prods[cfP],k=lotKey(p),R=CF[k];
+  w.conf=w.conf||{};const c=w.conf[cfP]=w.conf[cfP]||{dez:'',jogos:[]};return {w,p,k,R,c}}
+function cfAc(j,dz){return cfNums(j,99).filter(n=>dz.includes(n)).length}
+function cfBolas(j,i){const {R,c}=cfDados(),dz=cfNums(c.dez,R.max),ns=cfNums(j,R.max);if(!ns.length)return '<span class="mute">Digite os números do jogo</span>';
+  const a=ns.filter(n=>dz.includes(n)).length,fx=dz.length===R.s&&R.f[a];
+  return ns.map(n=>`<i class="${dz.includes(n)?'h':''}">${d2(n)}</i>`).join('')+(dz.length===R.s?`<b class="${fx?'pz':''}">${a} acerto${a===1?'':'s'}${fx?' · '+fx+' 🎉':''}</b>`:'')}
+function cfResumo(){const {R,c}=cfDados(),dz=cfNums(c.dez,R.max);
+  if(dz.length!==R.s)return `<p class="mute" style="margin:0">Digite as ${R.s} dezenas sorteadas (${dz.length} de ${R.s}).</p>`;
+  const js=c.jogos.map(j=>cfNums(j,R.max)).filter(x=>x.length);if(!js.length)return '<p class="mute" style="margin:0">Nenhum jogo ainda. Leia as fotos ou adicione os jogos.</p>';
+  const ac=js.map(j=>j.filter(n=>dz.includes(n)).length),best=Math.max(...ac),cnt={};ac.forEach(a=>{if(R.f[a])cnt[a]=(cnt[a]||0)+1});
+  const pr=Object.keys(cnt).sort((a,b)=>b-a).map(a=>`${cnt[a]} ${R.f[a]}${cnt[a]>1&&/^[a-z]+$/.test(R.f[a])?'s':''}`).join(', ');
+  return `<div class="op" style="background:var(--pri2);border-color:transparent"><b>${pr?'🎉 Premiado: '+pr:'Nenhum jogo premiado'}</b><span class="mute">${js.length} jogo${js.length>1?'s':''} conferido${js.length>1?'s':''} · melhor: ${best} acerto${best===1?'':'s'}</span></div>`}
+function cfTexto(){const {p,R,c}=cfDados(),dz=cfNums(c.dez,R.max),js=c.jogos.map(j=>cfNums(j,R.max)).filter(x=>x.length);
+  const lin=js.map((j,i)=>{const a=j.filter(n=>dz.includes(n)).length;return `Jogo ${i+1}: ${j.map(n=>dz.includes(n)?'*'+d2(n)+'*':d2(n)).join(' ')} ➜ ${a} acerto${a===1?'':'s'}${R.f[a]?' ('+R.f[a]+') 🎉':''}`});
+  const ac=js.map(j=>j.filter(n=>dz.includes(n)).length),pz=ac.filter(a=>R.f[a]).length;
+  return `🍀 *Conferência · Bolão ${p.n}* 🍀\n🎯 Dezenas sorteadas: *${dz.map(d2).join(' · ')}*\n\n${lin.join('\n')}\n\n${pz?`🏆 ${pz} jogo${pz>1?'s':''} premiado${pz>1?'s':''}!`:'Não foi dessa vez. Obrigado a todos pela participação! 🙏🏻'}`}
+function vConf(){const {w,p,k,R,c}=cfDados();if(!w)return '';
+  const head=`<div class="row" style="justify-content:space-between"><h3 style="font-size:20px">🏆 Conferir resultado</h3><button data-act="shut2" aria-label="Fechar">✕</button></div>`+
+   (w.prods.length>1?`<div class="seg" style="grid-template-columns:repeat(${Math.min(w.prods.length,3)},minmax(0,1fr))">${w.prods.map((x,i)=>`<button data-act="cfprod" data-i="${i}" aria-pressed="${i===cfP}">${esc(x.s)}</button>`).join('')}</div>`:'');
+  if(!R)return head+`<p class="mute">A conferência funciona para Mega-Sena, Mega da Virada, Quina, Lotofácil, Dupla Sena, Dia de Sorte e Timemania.</p>`;
+  const nf=(w.fotos||[]).length;
+  return head+`<p class="mute" style="margin:0">${esc(p.n)} · ${dm(w.prazo)}</p>
+   <label class="f">Dezenas sorteadas (${R.s})<input id="cfDez" inputmode="numeric" autocomplete="off" value="${esc(c.dez)}" placeholder="${k==='mega'?'ex.: 05 15 35 49 54 59':'números separados por espaço'}"></label>
+   ${k==='dupla'?'<p class="mute" style="margin:0">Dupla Sena: confira um sorteio de cada vez.</p>':''}
+   <div id="cfRes">${cfResumo()}</div>
+   ${nf?`<button class="btnlike" data-act="cfler">📷 Ler jogos da${nf>1?'s '+nf+' fotos':' foto'}</button>`:'<p class="mute" style="margin:0">Esta rodada não tem foto do bilhete. Adicione os jogos à mão.</p>'}
+   <p class="mute" id="cfSt" style="margin:0">${cfSt}</p>
+   <h3 style="font-size:17px;margin:4px 0 0">Jogos (${c.jogos.length})</h3>
+   <div>${c.jogos.map((j,i)=>`<div class="cfj"><div class="row"><span class="mute" style="white-space:nowrap">Jogo ${i+1}</span><input data-cfj="${i}" inputmode="numeric" autocomplete="off" value="${esc(j)}"><button data-act="cfdel" data-i="${i}" aria-label="Apagar jogo">🗑</button></div><div class="cfb" id="cfb${i}">${cfBolas(j,i)}</div></div>`).join('')||'<p class="mute" style="margin:0">Nenhum jogo registrado.</p>'}</div>
+   <button class="btnlike" data-act="cfadd">+ Adicionar jogo</button>
+   ${nf?'<p class="mute" style="margin:0">A leitura da foto pode errar um número: confira cada jogo com o bilhete. As fotos ficam na rodada (🧾).</p>':''}
+   <button class="btn-main" data-act="cfcopy">Copiar conferência</button>`}
+const openConf=()=>{const s=$('#sheetIn'),y=s.scrollTop;s.classList.add('jgs');s.innerHTML=vConf();$('#sheet').hidden=false;s.scrollTop=y};
+async function cfLerFotos(){const {w,k,R,c}=cfDados();if(!R)return;const fs=w.fotos||[];let novos=0;
+  for(let i=0;i<fs.length;i++){cfSt=`Lendo a foto ${i+1} de ${fs.length}…`;const st=$('#cfSt');if(st)st.textContent=cfSt;
+    try{const b=await fGet(fs[i]);if(!b)continue;const t=await ocr(b);cfLer(t,k).forEach(j=>{if(!c.jogos.includes(j)){c.jogos.push(j);novos++}})}catch(x){}}
+  cfSt=novos?`${novos} jogo${novos>1?'s':''} encontrado${novos>1?'s':''}. Confira com o bilhete.`:'Não consegui achar jogos nas fotos. Adicione à mão.';save();openConf()}
+
 /* ---------- v5: importar nomes ---------- */
 function limpaNome(l){
   let s=String(l).replace(/[\u2705\u274c\u2714\ufe0f*_~]/g,'').replace(/\p{Extended_Pictographic}/gu,'').trim();
@@ -775,7 +831,7 @@ function vHist(){
      <div class="tip"><span>Quem entrou em <b>todas as rodadas do mês com 1 cota</b> em cada produto gastou</span><b class="tipv">${brl(um)}</b></div>
      <button class="btn-main" style="margin-top:12px" data-act="cbal" data-v="${k}">Copiar balanço do mês</button>
      <details class="gp"><summary><span>👥 Gasto por participante (${np})</span><svg class="chev" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><table><tbody>${Object.entries(pes).sort((a,b)=>b[1]-a[1]).map(([n,v])=>`<tr><td>${esc(n)}</td><td class="n">${brl(v)}</td></tr>`).join('')}</tbody></table></details>
-     <h3 style="font-size:18px;margin-top:16px">Rodadas</h3><div class="hrs">${hs.map(h=>`<div class="hr pbox"><span>${dm(h.prazo)} · ${esc(h.prods.map(p=>p.s).join(' & '))}</span><b style="white-space:nowrap">${brl(arrec(h))}</b><span class="a">${(h.fotos||[]).length?`<button data-act="hfotos" data-id="${h.id}">🧾 ${h.fotos.length}</button>`:''}<button data-act="hcopy" data-id="${h.id}">Copiar</button><button data-act="hopen" data-id="${h.id}">Reabrir</button><button class="btn-danger" data-act="hdel" data-id="${h.id}">Excluir</button></span></div>`).join('')}</div></section>`;
+     <h3 style="font-size:18px;margin-top:16px">Rodadas</h3><div class="hrs">${hs.map(h=>`<div class="hr pbox"><span>${dm(h.prazo)} · ${esc(h.prods.map(p=>p.s).join(' & '))}</span><b style="white-space:nowrap">${brl(arrec(h))}</b><span class="a">${(h.fotos||[]).length?`<button data-act="hfotos" data-id="${h.id}">🧾 ${h.fotos.length}</button>`:''}<button data-act="hconf" data-id="${h.id}">🏆 Conferir</button><button data-act="hcopy" data-id="${h.id}">Copiar</button><button data-act="hopen" data-id="${h.id}">Reabrir</button><button class="btn-danger" data-act="hdel" data-id="${h.id}">Excluir</button></span></div>`).join('')}</div></section>`;
   }).join('');
 }
 
@@ -808,6 +864,8 @@ document.addEventListener('input',ev=>{
   if(t.id==='cbusca'&&C){C.busca=t.value;const pos=t.selectionStart;vComp();const nb=$('#cbusca');if(nb){nb.focus();try{nb.setSelectionRange(pos,pos)}catch(x){}}return}
   if(t.id==='busca'){q=t.value;part();return}
   if(t.id==='novo'){const v=t.value.trim().toLowerCase();document.querySelectorAll('.brow').forEach(r=>r.hidden=!!v&&!r.querySelector('.nm').textContent.toLowerCase().includes(v));return}
+  if(t.id==='cfDez'){const d=cfDados();if(!d.c)return;d.c.dez=t.value;save();const x=$('#cfRes');if(x)x.innerHTML=cfResumo();d.c.jogos.forEach((j,i)=>{const b=$('#cfb'+i);if(b)b.innerHTML=cfBolas(j,i)});return}
+  if(t.dataset&&t.dataset.cfj!=null){const d=cfDados(),i=+t.dataset.cfj;if(!d.c)return;d.c.jogos[i]=t.value;save();const b=$('#cfb'+i);if(b)b.innerHTML=cfBolas(t.value,i);const x=$('#cfRes');if(x)x.innerHTML=cfResumo();return}
   if(t.id==='jvIn'){jv=toNum(t.value);const x=$('#jRes');if(x)x.innerHTML=vJRes();return}
   if(t.id==='jcIn'){const v=parseInt(t.value,10);jcot=isNaN(v)?0:v;const x=$('#jBol');if(x)x.innerHTML=vJBol();return}
   if(t.id==='tplTxt'){
@@ -918,6 +976,12 @@ document.addEventListener('click',ev=>{
   case 'hdel':{if(!confirmBtn(el))return;const h=S.hist.find(h=>h.id===id);((h&&h.fotos)||[]).forEach(f=>fDel(f).catch(()=>{}));S.hist=S.hist.filter(h=>h.id!==id);save();break}
   case 'pixcopy':copy(S.pix.k,'Chave PIX copiada');return;
   case 'jogos':jv=null;jcot=null;jpi=0;$('#sheetIn').scrollTop=0;openJogos();return;
+  case 'hconf':cfW=id;cfP=0;cfSt='';openConf();return;
+  case 'cfprod':cfP=i;cfSt='';openConf();return;
+  case 'cfadd':{const d=cfDados();d.c.jogos.push('');save();openConf();const ins=document.querySelectorAll('[data-cfj]');const l=ins[ins.length-1];if(l)l.focus();return}
+  case 'cfdel':{if(!confirmBtn(el))return;const d=cfDados();d.c.jogos.splice(i,1);save();openConf();return}
+  case 'cfler':if(cfSt.startsWith('Lendo'))return;cfLerFotos();return;
+  case 'cfcopy':copy(cfTexto(),'Conferência copiada');return;
   case 'shut2':$('#sheet').hidden=true;render();return;
   case 'jprod':jpi=i;jv=null;jcot=null;openJogos();return;
   case 'juse':{const L=LOT[lotKey(r.prods[jpi])],o=L&&planosL(L,jv!=null?jv:arrP(r,jpi))[i];if(!o)return;r.jg=r.jg||{};r.jg[jpi]=o.c.map(x=>({...x}));save();openJogos();toast('Jogos registrados');return}
